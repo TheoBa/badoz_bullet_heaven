@@ -25,10 +25,12 @@ namespace BulletHeaven.Structures
             if (Instance != null) { Destroy(gameObject); return; }
             Instance  = this;
             CurrentHP = maxHP;
+            StructureRegistry.Register(this);
         }
 
         void OnDestroy()
         {
+            StructureRegistry.Unregister(this);
             if (Instance == this) Instance = null;
         }
 

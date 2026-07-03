@@ -1,12 +1,19 @@
 using UnityEngine;
 using BulletHeaven.Core;
+using BulletHeaven.Structures;
 
 namespace BulletHeaven.Enemies
 {
+    // Hunters chase the player; siege units beeline the nearest structure and attack it.
+    public enum EnemyAggroMode { Hunter, Siege }
+
     [RequireComponent(typeof(Rigidbody2D))]
     [RequireComponent(typeof(CircleCollider2D))]
     public class EnemyBase : MonoBehaviour, IDamageable
     {
+        private const int   StructureLayer        = 9;
+        private const float TargetRefreshInterval = 1f; // siege targets can be destroyed/added mid-wave
+
         [Header("Stats")]
         [SerializeField] protected float maxHP           = 30f;
         [SerializeField] protected float moveSpeed       = 2.5f;
@@ -14,14 +21,20 @@ namespace BulletHeaven.Enemies
         [SerializeField] protected float xpValue         = 5f;
         [SerializeField] protected float resourceDropChance = 0.02f;
 
+        [Header("Aggro")]
+        [SerializeField] protected EnemyAggroMode aggroMode = EnemyAggroMode.Hunter;
+
         public float MaxHP           => maxHP;
         public float XPValue         => xpValue;
         public float ResourceDropChance => resourceDropChance;
+        public EnemyAggroMode AggroMode => aggroMode;
 
         protected float       CurrentHP;
         protected Transform   PlayerTransform;
+        protected Transform   TargetTransform;
         protected Rigidbody2D Rb;
         private   bool        _isDead;
+        private   float       _targetRefreshTimer;
 
         protected virtual void Awake()
         {
@@ -36,16 +49,49 @@ namespace BulletHeaven.Enemies
             CurrentHP = maxHP;
             var playerGO = GameObject.FindGameObjectWithTag("Player");
             if (playerGO != null) PlayerTransform = playerGO.transform;
+            AcquireTarget();
         }
 
         protected virtual void FixedUpdate()
         {
-            if (_isDead || PlayerTransform == null) return;
-            MoveTowardPlayer();
+            if (_isDead) return;
+
+            _targetRefreshTimer -= Time.fixedDeltaTime;
+            if (TargetTransform == null || _targetRefreshTimer <= 0f)
+            {
+                AcquireTarget();
+                _targetRefreshTimer = TargetRefreshInterval;
+            }
+
+            if (TargetTransform == null) return;
+            MoveTowardTarget();
         }
 
+        // Hunter → player. Siege → nearest structure, falling back to the player
+        // so units are never idle if no structure is alive.
+        protected virtual void AcquireTarget()
+        {
+            if (aggroMode == EnemyAggroMode.Siege)
+            {
+                var structure = StructureRegistry.NearestTo(transform.position);
+                TargetTransform = structure != null ? structure.transform : PlayerTransform;
+            }
+            else
+            {
+                TargetTransform = PlayerTransform;
+            }
+        }
+
+        protected virtual void MoveTowardTarget()
+        {
+            Vector2 dir = (TargetTransform.position - transform.position).normalized;
+            Rb.linearVelocity = dir * moveSpeed;
+        }
+
+        // Kept for hunter-style subclasses (Charger) that steer at the player directly.
         protected virtual void MoveTowardPlayer()
         {
+            if (PlayerTransform == null) return;
             Vector2 dir = (PlayerTransform.position - transform.position).normalized;
             Rb.linearVelocity = dir * moveSpeed;
         }
@@ -76,8 +122,17 @@ namespace BulletHeaven.Enemies
         void OnCollisionStay2D(Collision2D col)
         {
             if (_isDead) return;
+
             var player = col.gameObject.GetComponent<BulletHeaven.Player.PlayerStatsRuntime>();
-            player?.ApplyDamage(contactDamage * Time.fixedDeltaTime);
+            if (player != null)
+            {
+                player.ApplyDamage(contactDamage * Time.fixedDeltaTime);
+                return;
+            }
+
+            // Siege units grind down structures on contact (damage-per-second, like player contact)
+            if (aggroMode == EnemyAggroMode.Siege && col.gameObject.layer == StructureLayer)
+                col.gameObject.GetComponent<IDamageable>()?.TakeDamage(contactDamage * Time.fixedDeltaTime);
         }
 
         // Scale stats for higher tiers (called by WaveSpawner)

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace BulletHeaven.Enemies
 {
-    // Slow, high HP, high contact damage
+    // Slow, high HP, high contact damage — siege battering ram
     public class TankEnemy : EnemyBase
     {
         protected override void Awake()
@@ -12,6 +12,7 @@ namespace BulletHeaven.Enemies
             moveSpeed     = 1.2f;
             contactDamage = 20f;
             xpValue       = 15f;
+            aggroMode     = EnemyAggroMode.Siege;
         }
     }
 }
