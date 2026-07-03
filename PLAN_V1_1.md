@@ -1,0 +1,126 @@
+# Badoz Bullet Heaven — v1.1: Encampments, Bosses & Hero Tree, Base Overhaul, Pathfinding, Dev Mode
+
+Design drafted 2026-07-03, sourced from `idea_list.md`. Builds on `PLAN_V1.md` (shipped, PRs #23–#35, all merged to `main`). This doc captures the mechanical design and phased feature plan for v1.1, same convention as `PLAN_V1.md`/`TODO.md`: locked decisions upfront, phased PR-sized branches, live status tracked here as work lands.
+
+Three parallel codebase audits (grid/economy/designer, bosses/skills/lore, pathfinding/dev-mode) plus a synthesis pass verified every claim below against actual source — file:line references are accurate as of drafting, not guessed. This doc is written so future subagents can pick up a single `feature/<name>` branch and implement it from this file alone.
+
+## Design summary
+
+**Pitch:** v1.1 turns the proven siege loop into a **campaign**. A moving hero rebuilds a base at 2 encampments, each with its own bestiary and idle macro-resource generator; bosses grant a *second*, denser progression currency (hero points) spent in a Path-of-Exile-style hero tree; the base designer becomes a real inventory/loadout system with rectangular multi-cell footprints, wall bonding, and per-type cost scaling; a full 7-type turret roster arrives via tech unlocks; enemies get real NavMesh pathfinding instead of straight-line beelining; and a dev-mode gives fast iteration for balancing all of the above.
+
+**Real interdependencies (drives phase ordering):**
+
+- **Multi-cell footprints before wall bonding.** `WorldGrid` already supports arbitrary footprints (`WorldGrid.cs:59-80`); `StructureConfig.footprint` exists (`StructureConfig.cs:19`) but every asset hardcodes `{1,1}`. Wall-to-wall bonding is a layer on top of placement and an adjacency query — build once the designer already renders non-1x1 shapes.
+- **Encampment concept before per-encampment bestiary or idle income.** `SaveData.DefaultLevelId` (`SaveData.cs:9`) is a single hardcoded string; `TierConfig`/`WaveConfig` are per-tier, not per-place. Idle income and encampment-bound bestiaries both need an `encampmentId`-keyed model first, extending the *already-multi-entry* `SaveData.baseLayouts` keying pattern.
+- **Boss identity before "first kill" hero points.** `BossEnemy` has no type/identity field; `TierManager.OnBossDefeated()` (`TierManager.cs:39-52`) has no first-kill tracking. Small, foundational, and unlocks the hero-tree funding mechanism, so it lands early.
+- **NavMesh baking must respect the build-phase placement flow.** Structures are placed/upgraded/sold in the hub designer and die mid-run (`StructureBase.cs:41-56`) — both change the walkable surface. A one-time bake will desync; rebake must be wired to structure add/remove events.
+- **Dev-mode lands last**, since its value is fast-forwarding/inspecting the systems built in earlier phases.
+- **Turret roster expansion (Phase 3) depends on the inventory model (Phase 2)** existing, since new turret types are bought/placed through the same flow.
+
+## Locked decisions
+
+Grounded in the audit plus the user's scope choices — safe to implement without further sign-off.
+
+- **Scope locks:** v1.1 targets **2 encampments**; the **full 7-type turret roster** from the idea list ships (extra-respawn, XP-collector, laser, trap, economy, player-booster, slow-utility); multi-cell footprints are **rectangular only** (2x1/2x2/3x1) — true L-shapes are deferred, `StructureConfig.footprint` stays a single `Vector2Int`; dev-mode ships with a **simple in-game debug panel** (`DevModeUI`, OnGUI, same pattern as `BaseDesignerUI`'s cached-`GUIStyle` approach).
+- **Hero points are a distinct currency** from macro-resources and passive-tree points, funding a new, denser hero tree (`HeroTreeData`, structurally cloned from `PassiveTreeData.cs`). Earned *only* from a boss's first kill — subsequent kills of an already-beaten boss type grant zero. Not a reuse of `SkillPool`/`SkillPickUI` (those are in-run/XP-triggered/random-roll; hero tree is hub-side/deliberate/node-graph).
+- **Boss identity is a stable string `bossId` on `BossEnemy`**, analogous to `StructureConfig.structureId`, tracked in a new `SaveData.defeatedBossIds : List<string>`. Any boss reused across encampments only grants points once, ever.
+- **New turret types are pure data + prefab additions to `StructureCatalog`** — no code changes to catalog/registry/factory needed, they're already fully data-driven. Tech-unlock gates *which* `StructureConfig` entries are visible/purchasable in `BaseDesignerUI`'s palette (`BaseDesignerUI.cs:84-104`), not catalog membership itself. Economy and player-booster turrets need new lightweight tick-behavior scripts (new files) since `StructureBase` today only models HP/damage-dealing.
+- **Tech unlocks are their own new small system**: `List<string> unlockedTechIds` in `SaveData`, populated by a new NPC-interaction trigger (no NPC system exists today) — not folded into `SkillPickUI`'s level-up flow.
+- **Turret-property upgrades apply globally per structure-type, not per-instance** — a new sink raising a multiplier baked into `StructureConfig`/`StructureBase` tier resolution for that `structureId`, mirroring the existing `TierData` shape. Keeps `SaveData.PlacedStructure` free of new per-instance upgrade fields; treated as a hub-wide research sink.
+- **Turret buy and place are decoupled: an inventory model.** Buying (spends macro-resources, cost scales with count-owned-of-that-type) adds a unit to `SaveData.ownedTurrets`; placing/removing in the designer moves units between inventory and placed, spending no additional resource. Changes `BaseDesignerUI.TryPlace()`/`Sell()` (`BaseDesignerUI.cs:186-206`) — sell becomes "return to inventory," not a resource refund.
+- **Base designer supports 3 concurrent named loadouts per encampment**, extending the *already-existing* `SaveData.baseLayouts : List<BaseLayout>` schema (keyed by `levelId`) with a second key, `loadoutSlot : int` (0-2). No new persistence primitive needed.
+- **Grid extent, turret-slot count, and wall-slot count become purchasable hub upgrades** — new `int` fields in `SaveData` (`gridExtentLevel`, `turretSlotLevel`, `wallSlotLevel`), consumed by `BaseDesignerUI.GridExtent` (`BaseDesignerUI.cs:14`), which becomes a computed property capping toward "up to 20x20 around a 4x4 base."
+- **Wall footprint stays 1x1** per the idea doc; "bonding when adjacent" is a rendering/HP-linkage feature, not a footprint change.
+- **Pathfinding: adopt NavMesh.** `com.unity.ai.navigation` 2.0.13 is already a declared package dependency and entirely unused. `EnemyBase.MoveTowardTarget()` (`EnemyBase.cs:89-93`, currently pure `Rb.linearVelocity = dir * moveSpeed`) is rewritten to use `NavMeshAgent.SetDestination()`. `WorldGrid` stays placement-validation-only; the walkable surface comes from baked/rebaked colliders on structures.
+- **Special-aggro (nearest wall/tower) is an additive extension of existing code** — `EnemyBase.AcquireTarget()`'s Siege branch (`EnemyBase.cs:76-87`) already calls `StructureRegistry.NearestTo()`; exact enum shape is an implementation detail for the branch.
+- **Dev-mode is fast-forward/jump-to plus direct debug levers, not true state-accurate rewind.** No checkpoint/snapshot mechanism exists anywhere (`RunData` is transient, `SaveData` is hub-only meta); rewind's cost/benefit doesn't justify full per-wave state+RNG snapshotting. Gated behind an explicit unlock flag or `Debug.isDebugBuild`, not player-reachable by default.
+
+## Open questions (decide during implementation)
+
+- Exact macro-resource cost-scaling formula for repeat turret purchases (linear +N vs exponential x1.5 vs tiered breakpoints).
+- Exact hero-tree shape: node count/categories, and whether it's a true prerequisite graph or `PassiveTreeData`'s tier-gated model at higher density.
+- Exact idle-income curve: base rate, scaling with max-wave/max-tier per encampment, offline-accrual cap.
+- Whether the 2 encampments share one 3-tier ladder or each gets its own.
+- Which specific turret properties are upgradeable per type (HP only vs HP+damage vs utility-intensity for utility turrets) and that sink's cost curve.
+- NavMesh rebake granularity: rebake on every placement/death vs batched once per build-phase-end (profile against up-to-20x20 bases once built).
+
+## Feature plan
+
+Branch-per-feature per `CLAUDE.md`. Ordered so each phase is playable/testable and foundational items land before heavier systems.
+
+### Phase 1 — Data-model foundations (low risk, no new gameplay systems)
+
+- [ ] 1. **Multi-cell structure footprints (rectangular)** — `feature/multi-cell-footprints`
+  - Author non-1x1 `StructureConfig` assets (2x1, 2x2, 3x1). `BaseDesignerUI.DrawGrid()` (`BaseDesignerUI.cs:106-156`) currently draws one button per single cell assuming 1x1 — rework to draw one button spanning the full footprint rect per placement (using `WorldGrid`'s existing anchor+footprint data). `TryPlace`/`FindPlacedAt` (`BaseDesignerUI.cs:173-197`) already iterate footprint cells correctly; the gap is purely rendering. `BaseLayoutSpawner.cs:30-39` needs no change.
+- [ ] 2. **Boss identity + first-kill hero points ledger** — `feature/boss-identity`
+  - Add `bossId : string` to `BossEnemy.cs`. Add `List<string> defeatedBossIds` and `int heroPoints` to `SaveData.cs`. `BossEnemy`'s death path checks first-kill before granting `heroPoints`, then proceeds into `TierManager.OnBossDefeated()` (`TierManager.cs:39-52`) unchanged. No hero-tree UI yet — just the ledger, testable via save-file inspection.
+- [ ] 3. **SaveData schema extensions for v1.1** — `feature/save-schema-v1-1`
+  - One consolidated branch for the rest of the new persisted fields (avoids 5 branches each doing schema surgery on `SaveData.cs`): `heroTreeAllocations` (reuse the nested-class pattern at `SaveData.cs:24-29`), `unlockedTechIds : List<string>`, `gridExtentLevel`/`turretSlotLevel`/`wallSlotLevel` (int), `ownedTurrets : List<OwnedTurret>` (new nested class: `structureId`, `count`), `turretUpgradeTiers : List<TurretUpgradeTier>` (new nested class: `structureId`, `tierLevel`), extend `BaseLayout` (`SaveData.cs:31-36`) with `loadoutSlot : int`, add `List<EncampmentState>` (new nested class: `encampmentId`, `maxWaveCleared`, `lastIdleCollectionUtcTicks`).
+
+### Phase 2 — Base designer overhaul (depends on Phase 1)
+
+- [ ] 4. **Turret inventory (buy/place decoupling) + per-type cost scaling** — `feature/turret-inventory`
+  - Split `TryPlace()` (`BaseDesignerUI.cs:186-197`) into `BuyTurret(cfg)` (spends resources scaled by `ownedTurrets` count for that `structureId`, increments inventory) and `PlaceFromInventory(cfg, cell)` (decrements inventory, no spend, fails at 0). `Sell()` (`BaseDesignerUI.cs:199-206`) becomes "return to inventory," replacing full-refund-on-sell. `DrawPalette()` (`BaseDesignerUI.cs:84-104`) needs a Buy affordance separate from place, plus inventory counts.
+- [ ] 5. **Purchasable grid size + turret/wall slot caps** — `feature/base-upgrades`
+  - `GridExtent` (`BaseDesignerUI.cs:14`) becomes a computed property off `gridExtentLevel`, growing from 4 toward ~10 (20x20 total). New hub upgrade-purchase UI spending macro-resources to increment `gridExtentLevel`/`turretSlotLevel`/`wallSlotLevel`. `TryPlace`/`PlaceFromInventory` gain a slot-count cap check.
+- [ ] 6. **3 concurrent base loadouts** — `feature/base-loadouts`
+  - Extend `GetOrCreateLayout()` (`SaveData.cs:46-55`) to key by `(levelId, loadoutSlot)`. `BaseDesignerUI.Layout` (`BaseDesignerUI.cs:45`) gains an `_activeSlot` field with a slot-switcher UI. `BaseLayoutSpawner.cs:13,20` reads the active slot per encampment at run start.
+- [ ] 7. **Wall adjacency bonding** — `feature/wall-bonding`
+  - New adjacency query (`WorldGrid` gains `GetAdjacentPlacements(cell)`, or a `WallBondQuery` helper mirroring `StructureRegistry`) checking 4 neighbor cells for other Wall-type structures. Bonding = connector-sprite rendering + (simplest v1.1 scope) shared HP pool for bonded runs. Lands after #1 since it's conceptually similar multi-cell-unit rendering.
+- [ ] 8. **Turret property upgrade sink (global per-type)** — `feature/turret-property-upgrades`
+  - New hub UI sink (palette per-type "Upgrade" button or new panel) spending macro-resources into `SaveData.turretUpgradeTiers`. `StructureConfig.GetTier()` (`StructureConfig.cs:41`)/`StructureBase`'s stat resolution needs a multiplier layer reading the global upgrade tier for that `structureId`, applied atop the existing per-tier `TierData` values.
+
+### Phase 3 — New turret types & tech unlocks (depends on Phase 2's inventory model)
+
+- [ ] 9. **Full 7-type turret roster (data-driven additions)** — `feature/turret-roster-expansion`
+  - Add `StructureConfig` assets + prefabs to `StructureCatalog.structures` for all 7: extra-respawn, XP-collector, laser (reuses `Bullet` pooling, beam visual), trap (on-trigger burst), slow-utility (new small `SlowZone` component), economy (scrap/macro-resource-per-wave tick), player-booster (buff-radius tick). Economy and player-booster need new lightweight tick-behavior scripts under `Assets/Scripts/Structures/` (e.g. `EconomyStructure.cs`, `PlayerBoosterStructure.cs`) since existing `StructureBase` only models HP/damage-dealing via the Turret Tower's bullet-fire component.
+- [ ] 10. **Tech-unlock system + NPC interaction trigger** — `feature/tech-unlocks`
+  - New `NpcInteractable` component (new file, `Assets/Scripts/World/NpcInteractable.cs`), trigger-collider-based (reuse `EnemyBase.OnCollisionStay2D`, `EnemyBase.cs:129-143`, as a reference pattern). On interact: adds an `unlockedTechId`, unlocking a specific `StructureConfig`. `DrawPalette()` filters `catalog.structures` to tech-unlocked entries (plus always-available Turret Tower/Wall). New optional `requiresTechId` field on `StructureConfig`.
+
+### Phase 4 — Encampments & bosses (depends on Phase 1's boss-identity ledger; independent of Phase 2/3 details but benefits from the turret roster existing)
+
+- [ ] 11. **2-encampment data model + bestiary generalization** — `feature/encampment-system`
+  - New `EncampmentConfig` ScriptableObject (mirrors `TierConfig`/`WaveConfig` authoring), holding `encampmentId` + tier/enemy-pool references. Generalize `WaveConfig.enemies` (`WaveConfig.cs:16-17`) to merge a shared/common pool with an encampment-specific pool. `TierManager`/`WaveSpawner` take an `encampmentId` parameter instead of assuming one global ladder. `SaveData.DefaultLevelId` stops being the only level; `baseLayouts`/`levelId` keying extends naturally to the second encampment.
+- [ ] 12. **Idle macro-resource generation per encampment** — `feature/idle-income`
+  - Uses `SaveData.EncampmentState` from Phase 1 branch #3. New `IdleIncomeManager` (hub-side, `Assets/Scripts/Meta/IdleIncomeManager.cs`) computes elapsed real-time since `lastIdleCollectionUtcTicks` on hub load, awards macro-resources per the resolved rate curve, resets the timestamp. `WaveSpawner`/`TierManager` update `maxWaveCleared` on the relevant `EncampmentState` as waves clear.
+- [ ] 13. **Hero tree (Path-of-Exile-style dense tree)** — `feature/hero-tree`
+  - New `HeroTreeData` ScriptableObject (structurally cloned from `PassiveTreeData.cs:1-36`, likely needing `string[] prerequisiteNodeIds` for true graph branching vs `PassiveTreeData`'s implicit tier-gating). New `HeroTreeUI` (hub-side, clone of the passive-tree renderer) spends `SaveData.heroPoints` into `heroTreeAllocations`.
+- [ ] 14. **Encampment-bound bestiary content + boss variety pass** — `feature/encampment-bestiary`
+  - Content branch: author encampment-specific enemy prefabs/`WaveConfig` entries for both encampments, plus distinct boss mechanics beyond the current single shockwave-AoE pattern (`BossEnemy.cs:11-47`) — new subclasses or a data-driven attack-pattern list.
+
+### Phase 5 — Pathfinding (land after Phase 2 so NavMesh rebake cost can be profiled against up-to-20x20 bases)
+
+- [ ] 15. **NavMesh adoption for enemy movement** — `feature/navmesh-pathfinding`
+  - Add `NavMeshSurface` to the Run scene (`com.unity.ai.navigation` package already installed). Add `NavMeshAgent` to enemy prefabs (Walker/Tank/Charger/Boss). Rewrite `EnemyBase.MoveTowardTarget()` (`EnemyBase.cs:89-93`) to call `agent.SetDestination(TargetTransform.position)`. Reconcile with existing `Rigidbody2D`/`CircleCollider2D` requirements (`EnemyBase.cs:10-11`) — needs a 2D-projected `NavMeshAgent` setup (`updateRotation`/`updateUpAxis` disabled) or equivalent; resolve as an implementation detail during the branch.
+- [ ] 16. **NavMesh rebake wiring for build-phase placement changes** — `feature/navmesh-rebake`
+  - Wire rebake to fire on structure placement/removal — `StructureBase.OnStructureDestroyed` (`StructureBase.cs:23`) and placement via `StructureFactory.Spawn()`/`BaseLayoutSpawner.Start()`. Add a rebake trigger at run-start (after `BaseLayoutSpawner` finishes) and on structure destruction, batched per the resolved granularity (e.g. once per build-phase-end via `WaveSpawner`'s build-phase-end hook rather than per-individual-change).
+- [ ] 17. **Special-aggro nearest-wall/tower targeting extension** — `feature/aggro-nearest-structure`
+  - Small additive change to `EnemyBase.AcquireTarget()` (`EnemyBase.cs:76-87`) — confirm/adjust which enemy types use nearest-wall/tower vs nearest-any-structure targeting now that real pathfinding exists. Lands after #15 so "clear path to base" is an actual verified pathfinding property.
+
+### Phase 6 — Dev mode (last: tooling over the systems built in Phases 1-5)
+
+- [ ] 18. **Dev-mode toggle + fast-forward/jump levers + debug panel** — `feature/dev-mode`
+  - New `DevModeController` (`Assets/Scripts/Core/DevModeController.cs`), gated behind an explicit unlock flag or `Debug.isDebugBuild`. New InputAction in `Assets/InputSystem_Actions.inputactions` wired through `InputReader` (new `OnDevModeTogglePressed` event mirroring the existing `OnPausePressed` pattern). `DevModeUI` (OnGUI panel, same cached-`GUIStyle` pattern as `BaseDesignerUI.cs:29-33`) exposes: jump to wave N, grant macro-resources/scrap/XP/hero-points directly, set player level. No rewind/snapshot.
+
+## v1.1 done when
+
+- [ ] Base designer: turrets bought into an inventory separately from placement; per-type repeat-purchase cost scales up; grid/turret-slot/wall-slot sizes are purchasable and reflected live
+- [ ] Rectangular multi-cell turret footprints (2x1/2x2/3x1) place, render, and save/load correctly; adjacent walls visually/mechanically bond
+- [ ] 3 concurrent base loadouts can be saved, slotted, and switched between per encampment
+- [ ] 2 encampments exist, each with its own bestiary (encampment-bound + shared-pool enemies) and its own idle macro-resource generator scaled by that encampment's max wave cleared
+- [ ] Killing a boss for the first time (and only the first time) grants hero points; hero points spend into a dense hero tree distinct from the existing passive tree
+- [ ] At least one NPC interaction unlocks a new turret type in the base designer palette that was previously hidden
+- [ ] All 7 new turret types are placeable and functionally distinct (damage, utility, economy archetypes represented)
+- [ ] Turret-property upgrade sink purchasable in the hub, applies globally to all placed instances of that turret type
+- [ ] Enemies pathfind via NavMesh around placed structures to reach the base when a clear path exists; NavMesh rebakes correctly after structures are added/removed/destroyed without desyncing
+- [ ] At least one enemy type demonstrates special aggro (nearest wall/tower rather than base) distinct from default siege behavior
+- [ ] Dev-mode debug panel can fast-forward/jump to a target wave and grant arbitrary resources/XP/hero-points for balancing, gated from normal play
+- [ ] Save persists all new v1.1 state across restarts: hero points/tree, tech unlocks, turret inventory, base upgrade levels, per-encampment idle timers/max-wave, defeated-boss ledger
+
+## Verification
+
+- Run `mcp__ai-game-developer__tests-run` (or Unity Test Runner) after each branch — extend edit-mode coverage for pure-logic pieces (`WorldGrid` footprint reservation, cost-scaling formulas, `GetOrCreateLayout` multi-key lookup) the way `WorldGridTests.cs` already covers the grid.
+- For each phase, enter Play Mode via the MCP tools (`editor-application-set-state`) and manually exercise the "done when" bullet for that phase's features — e.g. after Phase 2, open the hub designer, buy 3 of the same turret and confirm cost scaling, place/sell to confirm inventory round-trips, purchase a grid-size upgrade and confirm the grid visibly grows.
+- After Phase 5, specifically verify NavMesh rebake by placing a wall mid-build-phase that blocks the only path to the base, entering the next wave, and confirming siege enemies route around it rather than grinding against it.
+- Check `console-get-logs` after every `script-execute`/compile per `CLAUDE.md`'s existing convention.
+- Before opening each PR, update this file's checkboxes to `[x]` and append verification notes, matching `PLAN_V1.md`'s convention of recording what was actually confirmed in play mode.
