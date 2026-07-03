@@ -22,6 +22,7 @@ namespace BulletHeaven.UI
         private GUIStyle _badgeStyle;
         private GUIStyle _resourceStyle;
         private GUIStyle _bossFlashStyle;
+        private GUIStyle _buildPhaseStyle;
 
         void Start()
         {
@@ -55,6 +56,7 @@ namespace BulletHeaven.UI
             DrawXPBar();
             DrawWaveTierBadge(gm);
             DrawResourceCounter(gm);
+            if (_waveSpawner != null && _waveSpawner.InBuildPhase) DrawBuildPhaseBanner();
             if (_bossFlashRemaining > 0f) DrawBossFlash();
         }
 
@@ -142,6 +144,28 @@ namespace BulletHeaven.UI
             GUI.Label(scrapRect, $"Scrap: {gm.RunData.CurrentScrap}", _resourceStyle);
             var rect = new Rect(Screen.width - Screen.width * 0.27f - MobileUI.SafeRight, Screen.height * 0.9f - MobileUI.SafeBottom, Screen.width * 0.25f, Screen.height * 0.05f);
             GUI.Label(rect, $"Resources: {gm.RunData.ResourcesEarnedThisRun}", _resourceStyle);
+        }
+
+        private void DrawBuildPhaseBanner()
+        {
+            _buildPhaseStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = new Color(0.6f, 0.9f, 1f) } };
+            _buildPhaseStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.026f);
+
+            string preview = "";
+            var wp = _waveSpawner.NextWavePreview;
+            if (wp != null && wp.entries.Count > 0)
+            {
+                var parts = new System.Text.StringBuilder();
+                for (int i = 0; i < wp.entries.Count; i++)
+                {
+                    if (i > 0) parts.Append(", ");
+                    parts.Append(wp.entries[i].count).Append("x ").Append(wp.entries[i].enemyName.Replace("Enemy", ""));
+                }
+                preview = $"\nNext wave {wp.waveNumber}: {parts}";
+            }
+
+            GUI.Label(new Rect(0, Screen.height * 0.1f + MobileUI.SafeTop, Screen.width, Screen.height * 0.1f),
+                      $"BUILD PHASE  {Mathf.CeilToInt(_waveSpawner.BuildPhaseRemaining)}s{preview}", _buildPhaseStyle);
         }
 
         private void DrawBossFlash()

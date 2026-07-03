@@ -1,31 +1,63 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using BulletHeaven.Core;
+using BulletHeaven.Structures;
 
 namespace BulletHeaven.Enemies
 {
+    // v1 flow: build phase (timed, skippable) → spawn wave → fight until cleared →
+    // build phase → … Boss waves gate tier advancement (handled via TierManager).
     public class WaveSpawner : MonoBehaviour
     {
         [Tooltip("Fallback config used when TierManager is not present (solo testing)")]
         [SerializeField] private WaveConfig fallbackConfig;
+        [SerializeField] private float buildPhaseDuration = 20f;
 
-        public event System.Action OnBossWaveStarted;
+        public event Action        OnBossWaveStarted;
+        public event Action<float> OnBuildPhaseStarted; // duration in seconds
+        public event Action        OnBuildPhaseEnded;
+
+        public bool        InBuildPhase        { get; private set; }
+        public float       BuildPhaseRemaining { get; private set; }
+        public WavePreview NextWavePreview     { get; private set; }
 
         private int   _wave;        // total waves across all tiers
         private int   _waveInTier;  // waves completed within the current tier
-        private float _timer;
         private bool  _spawning;
         private bool  _waitingForBoss;
+
+        private readonly List<EnemyBase>  _aliveEnemies  = new();
+        private readonly List<GameObject> _plannedSpawns = new();
+        private          bool             _nextIsBossWave;
+
+        // Telegraphed composition of the upcoming wave, shown during build phase.
+        public class WavePreview
+        {
+            public int  waveNumber;
+            public bool isBossWave;
+            public readonly List<Entry> entries = new();
+
+            public class Entry
+            {
+                public string enemyName;
+                public int    count;
+            }
+        }
 
         private WaveConfig ActiveConfig =>
             TierManager.Instance != null ? TierManager.Instance.CurrentWaveConfig : fallbackConfig;
 
         void Start()
         {
-            _timer = ActiveConfig != null ? ActiveConfig.initialDelay : 2f;
-
             if (TierManager.Instance != null)
                 TierManager.Instance.OnTierAdvanced += OnTierAdvanced;
+
+            // The run opens with a short build phase so the base can be adjusted
+            // before the first wave hits.
+            float initial = ActiveConfig != null ? Mathf.Max(ActiveConfig.initialDelay, 5f) : 5f;
+            EnterBuildPhase(initial);
         }
 
         void OnDestroy()
@@ -36,14 +68,83 @@ namespace BulletHeaven.Enemies
 
         void Update()
         {
-            if (ActiveConfig == null || _spawning || _waitingForBoss) return;
+            if (ActiveConfig == null) return;
 
             var gm = GameManager.Instance;
             if (gm != null && gm.CurrentState == GameState.GameOver) return;
 
-            _timer -= Time.deltaTime;
-            if (_timer <= 0f)
-                StartCoroutine(SpawnWave());
+            if (InBuildPhase)
+            {
+                BuildPhaseRemaining -= Time.deltaTime;
+                if (BuildPhaseRemaining <= 0f) EndBuildPhase();
+                return;
+            }
+
+            if (_spawning || _waitingForBoss) return;
+
+            // Fighting: wave ends when every spawned enemy is dead.
+            _aliveEnemies.RemoveAll(e => e == null || !e.gameObject.activeSelf);
+            if (_aliveEnemies.Count == 0)
+                EnterBuildPhase(buildPhaseDuration);
+        }
+
+        private void EnterBuildPhase(float duration)
+        {
+            InBuildPhase        = true;
+            BuildPhaseRemaining = duration;
+            PlanNextWave();
+            OnBuildPhaseStarted?.Invoke(duration);
+        }
+
+        // Called from build-phase UI ("Start next wave" button).
+        public void SkipBuildPhase()
+        {
+            if (InBuildPhase) EndBuildPhase();
+        }
+
+        private void EndBuildPhase()
+        {
+            InBuildPhase = false;
+            OnBuildPhaseEnded?.Invoke();
+            StartCoroutine(SpawnWave());
+        }
+
+        // Rolls the next wave's exact composition up front so the build phase
+        // can telegraph what is coming.
+        private void PlanNextWave()
+        {
+            var cfg     = ActiveConfig;
+            var tierMgr = TierManager.Instance;
+            int nextWave       = _wave + 1;
+            int nextWaveInTier = _waveInTier + 1;
+            int bossEvery      = tierMgr != null ? tierMgr.CurrentTierData.bossEveryNWaves : int.MaxValue;
+
+            _nextIsBossWave = tierMgr != null && nextWaveInTier % bossEvery == 0;
+            _plannedSpawns.Clear();
+
+            var preview = new WavePreview { waveNumber = nextWave, isBossWave = _nextIsBossWave };
+
+            if (_nextIsBossWave)
+            {
+                preview.entries.Add(new WavePreview.Entry { enemyName = "BOSS", count = 1 });
+            }
+            else if (cfg != null)
+            {
+                int count = cfg.GetEnemyCount(nextWave);
+                var tally = new Dictionary<GameObject, int>();
+                for (int i = 0; i < count; i++)
+                {
+                    var entry = PickWeightedRandom(cfg);
+                    if (entry?.prefab == null) continue;
+                    _plannedSpawns.Add(entry.prefab);
+                    tally.TryGetValue(entry.prefab, out int c);
+                    tally[entry.prefab] = c + 1;
+                }
+                foreach (var kv in tally)
+                    preview.entries.Add(new WavePreview.Entry { enemyName = kv.Key.name, count = kv.Value });
+            }
+
+            NextWavePreview = preview;
         }
 
         private IEnumerator SpawnWave()
@@ -52,12 +153,10 @@ namespace BulletHeaven.Enemies
             _wave++;
             _waveInTier++;
 
-            var cfg          = ActiveConfig;
-            var tierMgr      = TierManager.Instance;
-            int bossEvery    = tierMgr != null ? tierMgr.CurrentTierData.bossEveryNWaves : int.MaxValue;
-            bool isBossWave  = tierMgr != null && _waveInTier % bossEvery == 0;
+            var cfg     = ActiveConfig;
+            var tierMgr = TierManager.Instance;
 
-            if (isBossWave)
+            if (_nextIsBossWave)
             {
                 SpawnBoss(tierMgr);
                 _waitingForBoss = true;
@@ -65,15 +164,13 @@ namespace BulletHeaven.Enemies
             }
             else
             {
-                int count = cfg.GetEnemyCount(_wave);
                 var spawnDelay = new WaitForSeconds(cfg.spawnInterval); // reused across the loop, not reallocated per-enemy
-                for (int i = 0; i < count; i++)
+                foreach (var prefab in _plannedSpawns)
                 {
-                    SpawnOneEnemy(cfg, tierMgr);
+                    SpawnOneEnemy(prefab, cfg, tierMgr);
                     yield return spawnDelay;
                 }
                 GameManager.Instance?.RunData.IncrementWave();
-                _timer = cfg.timeBetweenWaves;
             }
 
             _spawning = false;
@@ -89,33 +186,38 @@ namespace BulletHeaven.Enemies
 
             // Tier scaling applies to boss too
             var boss = go.GetComponent<EnemyBase>();
-            if (boss != null) tierMgr.ApplyTierScaling(boss);
-        }
-
-        private void SpawnOneEnemy(WaveConfig cfg, TierManager tierMgr)
-        {
-            var entry = PickWeightedRandom(cfg);
-            if (entry?.prefab == null) return;
-
-            Vector2 pos = GetSpawnPosition(cfg.spawnRadius);
-            var go      = Instantiate(entry.prefab, pos, Quaternion.identity);
-
-            if (tierMgr != null)
+            if (boss != null)
             {
-                var enemy = go.GetComponent<EnemyBase>();
-                if (enemy != null) tierMgr.ApplyTierScaling(enemy);
+                tierMgr.ApplyTierScaling(boss);
+                _aliveEnemies.Add(boss);
             }
         }
 
+        private void SpawnOneEnemy(GameObject prefab, WaveConfig cfg, TierManager tierMgr)
+        {
+            Vector2 pos = GetSpawnPosition(cfg.spawnRadius);
+            var go      = Instantiate(prefab, pos, Quaternion.identity);
+
+            var enemy = go.GetComponent<EnemyBase>();
+            if (enemy != null)
+            {
+                if (tierMgr != null) tierMgr.ApplyTierScaling(enemy);
+                _aliveEnemies.Add(enemy);
+            }
+        }
+
+        // Waves converge on the base, so they spawn in a ring around the arena
+        // center (falling back to the player when no base exists).
         private Vector2 GetSpawnPosition(float radius)
         {
-            Vector2 center = GetPlayerPosition();
-            float   angle  = Random.Range(0f, Mathf.PI * 2f);
+            Vector2 center = GetArenaCenter();
+            float   angle  = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             return center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
         }
 
-        private Vector2 GetPlayerPosition()
+        private Vector2 GetArenaCenter()
         {
+            if (BaseCore.Instance != null) return BaseCore.Instance.transform.position;
             var p = GameObject.FindGameObjectWithTag("Player");
             return p != null ? (Vector2)p.transform.position : Vector2.zero;
         }
@@ -127,7 +229,7 @@ namespace BulletHeaven.Enemies
             int total = 0;
             foreach (var e in cfg.enemies) total += e.weight;
 
-            int roll = Random.Range(0, total);
+            int roll = UnityEngine.Random.Range(0, total);
             int cum  = 0;
             foreach (var e in cfg.enemies)
             {
@@ -142,7 +244,8 @@ namespace BulletHeaven.Enemies
         {
             _waitingForBoss = false;
             _waveInTier     = 0;
-            _timer          = ActiveConfig != null ? ActiveConfig.timeBetweenWaves : 10f;
+            _aliveEnemies.Clear();
+            EnterBuildPhase(buildPhaseDuration);
         }
 
 #if UNITY_EDITOR
@@ -151,7 +254,7 @@ namespace BulletHeaven.Enemies
             var cfg = ActiveConfig;
             if (cfg == null) return;
             Gizmos.color = new Color(1f, 0.5f, 0f, 0.4f);
-            Gizmos.DrawWireSphere(GetPlayerPosition(), cfg.spawnRadius);
+            Gizmos.DrawWireSphere(GetArenaCenter(), cfg.spawnRadius);
         }
 #endif
     }
