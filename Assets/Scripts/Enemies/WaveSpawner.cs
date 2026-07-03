@@ -86,7 +86,10 @@ namespace BulletHeaven.Enemies
             // Fighting: wave ends when every spawned enemy is dead.
             _aliveEnemies.RemoveAll(e => e == null || !e.gameObject.activeSelf);
             if (_aliveEnemies.Count == 0)
+            {
+                RecordWaveCleared();
                 EnterBuildPhase(buildPhaseDuration);
+            }
         }
 
         private void EnterBuildPhase(float duration)
@@ -262,7 +265,19 @@ namespace BulletHeaven.Enemies
             _waitingForBoss = false;
             _waveInTier     = 0;
             _aliveEnemies.Clear();
+            RecordWaveCleared();
             EnterBuildPhase(buildPhaseDuration);
+        }
+
+        // Deepest wave cleared feeds this encampment's idle income rate.
+        private void RecordWaveCleared()
+        {
+            if (_wave <= 0 || SaveManager.Instance == null) return;
+            var encampment = EncampmentCatalog.Current;
+            if (encampment == null) return;
+
+            var state = SaveManager.Instance.Data.GetOrCreateEncampment(encampment.encampmentId);
+            if (_wave > state.maxWaveCleared) state.maxWaveCleared = _wave;
         }
 
 #if UNITY_EDITOR
