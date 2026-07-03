@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using BulletHeaven.Core;
 using BulletHeaven.Grid;
@@ -5,9 +6,10 @@ using BulletHeaven.Structures;
 
 namespace BulletHeaven.UI
 {
-    // Hub base designer: tap-a-cell grid placement around the core, purchased
-    // with macro-resources. Selling refunds the full price (free respec, same
-    // philosophy as the passive tree). Layout persists in SaveData per level.
+    // Hub base designer. v1.1: buying and placing are decoupled — Buy spends
+    // macro-resources into a per-type inventory (cost scales with units owned),
+    // placing/removing moves units between inventory and the layout for free.
+    // Layout persists in SaveData per level.
     public class BaseDesignerUI : MonoBehaviour
     {
         // Cells from -Extent..+Extent on both axes; core sits at (0,0).
@@ -56,7 +58,43 @@ namespace BulletHeaven.UI
                 if (cfg == null) return true; // structure type no longer exists
                 return _grid.Place(new Vector2Int(p.x, p.y), cfg.footprint) == -1;
             });
+
+            // Grandfather pre-inventory saves: anything already placed counts as owned.
+            var save = SaveManager.Instance;
+            if (save != null)
+            {
+                var placedPerType = new Dictionary<string, int>();
+                foreach (var p in layout.structures)
+                {
+                    placedPerType.TryGetValue(p.structureId, out int n);
+                    placedPerType[p.structureId] = n + 1;
+                }
+                foreach (var kv in placedPerType)
+                {
+                    int owned = save.Data.GetOwnedCount(kv.Key);
+                    if (owned < kv.Value) save.Data.AddOwned(kv.Key, kv.Value - owned);
+                }
+            }
         }
+
+        // Units of a type currently placed in the active layout.
+        private int PlacedCount(string structureId)
+        {
+            int n = 0;
+            foreach (var p in Layout.structures)
+                if (p.structureId == structureId) n++;
+            return n;
+        }
+
+        // Owned units not currently placed — free to place.
+        private int AvailableCount(SaveManager save, StructureConfig cfg) =>
+            save.Data.GetOwnedCount(cfg.structureId) - PlacedCount(cfg.structureId);
+
+        // Repeat purchases of the same type get progressively pricier. 1.25^n
+        // keeps bulk types (walls) affordable while still punishing stacking:
+        // wall #16 ≈ 85, turret #10 ≈ 75.
+        public static int ScaledCost(int baseCost, int ownedCount) =>
+            Mathf.RoundToInt(baseCost * Mathf.Pow(1.25f, ownedCount));
 
         void OnGUI()
         {
@@ -74,7 +112,7 @@ namespace BulletHeaven.UI
             _infoStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = Color.white } };
             _infoStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.024f);
             GUI.Label(new Rect(0, Screen.height * 0.08f, Screen.width, Screen.height * 0.05f),
-                      $"Resources: {save.Data.macroResources}    (tap empty cell to place, tap structure to sell)", _infoStyle);
+                      $"Resources: {save.Data.macroResources}    (Buy stocks a unit; tap empty cell to place, tap structure to return to stock)", _infoStyle);
 
             DrawPalette(save);
             DrawGrid(save);
@@ -90,17 +128,30 @@ namespace BulletHeaven.UI
             float w = Screen.width * 0.18f;
             float h = Screen.height * 0.09f;
 
+            float buyW = Screen.width * 0.075f;
+
             for (int i = 0; i < catalog.structures.Length; i++)
             {
                 var cfg = catalog.structures[i];
-                var rect = MobileUI.EnsureMinSize(new Rect(x, Screen.height * (0.16f + i * 0.105f), w, h));
+                float rowY = Screen.height * (0.16f + i * 0.105f);
+                var rect = MobileUI.EnsureMinSize(new Rect(x, rowY, w, h));
+
+                int owned     = save.Data.GetOwnedCount(cfg.structureId);
+                int available = AvailableCount(save, cfg);
 
                 bool selected = _selectedPaletteIndex == i;
                 GUI.backgroundColor = selected ? new Color(0.4f, 0.9f, 0.5f) : Color.white;
-                string size = cfg.footprint == Vector2Int.one ? "" : $"  [{cfg.footprint.x}x{cfg.footprint.y}]";
-                if (GUI.Button(rect, $"{cfg.displayName}{size}\ncost {cfg.macroCost}", _paletteStyle))
+                string size = cfg.footprint == Vector2Int.one ? "" : $" [{cfg.footprint.x}x{cfg.footprint.y}]";
+                if (GUI.Button(rect, $"{cfg.displayName}{size}\nstock {available}/{owned}", _paletteStyle))
                     _selectedPaletteIndex = i;
                 GUI.backgroundColor = Color.white;
+
+                int cost = ScaledCost(cfg.macroCost, owned);
+                var buyRect = MobileUI.EnsureMinSize(new Rect(x + w + Screen.width * 0.008f, rowY, buyW, h));
+                GUI.enabled = save.Data.macroResources >= cost;
+                if (GUI.Button(buyRect, $"Buy\n{cost}", _paletteStyle))
+                    BuyTurret(save, cfg);
+                GUI.enabled = true;
             }
         }
 
@@ -154,13 +205,13 @@ namespace BulletHeaven.UI
                             ? new Color(0.35f, 0.8f, 0.4f)
                             : new Color(0.6f, 0.6f, 0.65f);
                         if (GUI.Button(placedRect, cfg != null ? cfg.displayName.Substring(0, 1) : "?", _cellStyle))
-                            Sell(save, placed);
+                            ReturnToInventory(save, placed);
                         GUI.backgroundColor = Color.white;
                     }
                     else
                     {
                         if (GUI.Button(rect, "", _cellStyle))
-                            TryPlace(save, cell);
+                            PlaceFromInventory(save, cell);
                     }
                 }
             }
@@ -172,7 +223,7 @@ namespace BulletHeaven.UI
 
             var clearRect = MobileUI.EnsureMinSize(new Rect(Screen.width * 0.03f, Screen.height * 0.75f,
                                                             Screen.width * 0.18f, Screen.height * 0.08f));
-            if (GUI.Button(clearRect, "Clear All\n(full refund)", _paletteStyle))
+            if (GUI.Button(clearRect, "Clear All\n(to stock)", _paletteStyle))
                 ClearAll(save);
 
             var backRect = MobileUI.EnsureMinSize(new Rect(Screen.width * 0.03f, Screen.height * 0.87f,
@@ -194,26 +245,36 @@ namespace BulletHeaven.UI
             return null;
         }
 
-        private void TryPlace(SaveManager save, Vector2Int cell)
+        // Buying stocks the inventory; it never places anything by itself.
+        private void BuyTurret(SaveManager save, StructureConfig cfg)
+        {
+            int cost = ScaledCost(cfg.macroCost, save.Data.GetOwnedCount(cfg.structureId));
+            if (save.Data.macroResources < cost) return;
+
+            save.Data.macroResources -= cost;
+            save.Data.AddOwned(cfg.structureId, 1);
+            save.Save();
+        }
+
+        // Placing consumes an inventory unit; no resources change hands.
+        private void PlaceFromInventory(SaveManager save, Vector2Int cell)
         {
             var cfg = catalog.structures[_selectedPaletteIndex];
             if (cfg == null) return;
-            if (save.Data.macroResources < cfg.macroCost) return;
+            if (AvailableCount(save, cfg) <= 0) return;
             // Footprint must stay inside the designer grid (anchor is bottom-left).
             if (cell.x + cfg.footprint.x - 1 > GridExtent ||
                 cell.y + cfg.footprint.y - 1 > GridExtent) return;
             if (!_grid.CanPlace(cell, cfg.footprint)) return;
 
             _grid.Place(cell, cfg.footprint);
-            save.Data.macroResources -= cfg.macroCost;
             Layout.structures.Add(new SaveData.PlacedStructure { structureId = cfg.structureId, x = cell.x, y = cell.y });
             save.Save();
         }
 
-        private void Sell(SaveManager save, SaveData.PlacedStructure placed)
+        // "Selling" just lifts the unit off the grid — it stays owned.
+        private void ReturnToInventory(SaveManager save, SaveData.PlacedStructure placed)
         {
-            var cfg = catalog.FindById(placed.structureId);
-            if (cfg != null) save.Data.macroResources += cfg.macroCost; // full refund
             Layout.structures.Remove(placed);
             save.Save();
             RebuildGridFromSave();
@@ -221,11 +282,6 @@ namespace BulletHeaven.UI
 
         private void ClearAll(SaveManager save)
         {
-            foreach (var p in Layout.structures)
-            {
-                var cfg = catalog.FindById(p.structureId);
-                if (cfg != null) save.Data.macroResources += cfg.macroCost;
-            }
             Layout.structures.Clear();
             save.Save();
             RebuildGridFromSave();
