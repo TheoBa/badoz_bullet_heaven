@@ -16,6 +16,12 @@ namespace BulletHeaven.Core
         public int livesPurchased;
         public List<PassiveAllocation> passiveTreeAllocations = new();
 
+        // v1.1: hero points are a second, denser meta currency funding the hero
+        // tree. Earned only on the FIRST kill of each boss type, ever — the
+        // ledger below prevents repeat grants across runs and encampments.
+        public int heroPoints;
+        public List<string> defeatedBossIds = new();
+
         // Base layouts designed in the hub, keyed by level. v1 ships one arena,
         // but the schema supports several.
         public List<BaseLayout> baseLayouts = new();
