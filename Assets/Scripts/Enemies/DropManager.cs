@@ -1,9 +1,11 @@
 using UnityEngine;
 using BulletHeaven.Core;
+using BulletHeaven.Economy;
 
 namespace BulletHeaven.Enemies
 {
-    // Singleton that handles XP orb and macro resource spawning on enemy death
+    // Singleton that handles XP orb, scrap and macro resource spawning on enemy death
+    // (and scrap/macro bursts from resource zones).
     public class DropManager : MonoBehaviour
     {
         public static DropManager Instance { get; private set; }
@@ -11,6 +13,7 @@ namespace BulletHeaven.Enemies
         [Header("Pools")]
         [SerializeField] private GameObjectPool xpOrbPool;
         [SerializeField] private GameObjectPool macroResourcePool;
+        [SerializeField] private GameObjectPool scrapPool;
 
         void Awake()
         {
@@ -23,7 +26,10 @@ namespace BulletHeaven.Enemies
             SpawnXPOrb(enemy.transform.position, enemy.XPValue);
 
             if (Random.value < enemy.ResourceDropChance)
-                SpawnMacroResource(enemy.transform.position);
+                SpawnMacroResourceAt(enemy.transform.position);
+
+            if (Random.value < enemy.ScrapDropChance)
+                SpawnScrapBurst(enemy.transform.position, enemy.ScrapValue);
         }
 
         private void SpawnXPOrb(Vector3 pos, float xpValue)
@@ -34,12 +40,24 @@ namespace BulletHeaven.Enemies
             go.GetComponent<XPOrb>()?.Init(xpOrbPool, xpValue);
         }
 
-        private void SpawnMacroResource(Vector3 pos)
+        public void SpawnMacroResourceAt(Vector3 pos)
         {
             if (macroResourcePool == null) return;
             var go = macroResourcePool.Get();
             go.transform.position = pos;
             go.GetComponent<MacroResourcePickup>()?.Init(macroResourcePool);
+        }
+
+        // Spawns `count` single-value scrap pickups scattered around `pos`.
+        public void SpawnScrapBurst(Vector3 pos, int count)
+        {
+            if (scrapPool == null) return;
+            for (int i = 0; i < count; i++)
+            {
+                var go = scrapPool.Get();
+                go.transform.position = pos + (Vector3)(Random.insideUnitCircle * 0.6f);
+                go.GetComponent<ScrapPickup>()?.Init(scrapPool);
+            }
         }
     }
 }

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace BulletHeaven.Enemies
 {
-    // Balanced: medium HP, medium speed — the bread-and-butter enemy
+    // Balanced: medium HP, medium speed — the bread-and-butter siege unit
     public class WalkerEnemy : EnemyBase
     {
         protected override void Awake()
@@ -12,6 +12,7 @@ namespace BulletHeaven.Enemies
             moveSpeed     = 2.5f;
             contactDamage = 8f;
             xpValue       = 5f;
+            aggroMode     = EnemyAggroMode.Siege;
         }
     }
 }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using BulletHeaven.Core;
 using BulletHeaven.Meta;
+using BulletHeaven.Structures;
 
 namespace BulletHeaven.Player
 {
@@ -27,7 +28,12 @@ namespace BulletHeaven.Player
         public bool  ShieldEnabled { get; private set; }
 
         private const float ShieldCooldownDuration = 8f;
-        private float        _shieldCooldownRemaining;
+        private const float RespawnInvulnDuration  = 2f;
+
+        private float _shieldCooldownRemaining;
+        private float _invulnRemaining;
+
+        public bool IsInvulnerable => _invulnRemaining > 0f;
 
         private readonly Dictionary<StatType, float> _runBonuses = new();
 
@@ -37,6 +43,8 @@ namespace BulletHeaven.Player
         {
             if (_shieldCooldownRemaining > 0f)
                 _shieldCooldownRemaining -= Time.deltaTime;
+            if (_invulnRemaining > 0f)
+                _invulnRemaining -= Time.deltaTime;
         }
 
         public void Initialize()
@@ -87,7 +95,7 @@ namespace BulletHeaven.Player
 
         public void ApplyDamage(float amount)
         {
-            if (IsDead) return;
+            if (IsDead || IsInvulnerable) return;
 
             if (ShieldEnabled && _shieldCooldownRemaining <= 0f)
             {
@@ -112,10 +120,26 @@ namespace BulletHeaven.Player
             return val;
         }
 
+        // Death consumes a life (hub-gated upgrade) and respawns at the base
+        // while it still stands; otherwise the run ends (v0 behavior).
         private void Die()
         {
+            var runData = GameManager.Instance != null ? GameManager.Instance.RunData : null;
+            if (runData != null && BaseCore.Instance != null && !BaseCore.Instance.IsDestroyed && runData.UseLife())
+            {
+                RespawnAtBase();
+                return;
+            }
+
             IsDead = true;
             GameManager.Instance?.EndRun(RunResult.Death);
+        }
+
+        private void RespawnAtBase()
+        {
+            transform.position = BaseCore.Instance.transform.position + new Vector3(0f, -2f, 0f);
+            CurrentHP          = MaxHP;
+            _invulnRemaining   = RespawnInvulnDuration;
         }
     }
 }
