@@ -13,7 +13,13 @@ namespace BulletHeaven.UI
     public class BaseDesignerUI : MonoBehaviour
     {
         // Cells from -Extent..+Extent on both axes; core sits at (0,0).
-        private const int GridExtent = 4;
+        // Grows from 4 toward 10 (21x21) via the purchasable gridExtentLevel.
+        private int GridExtent =>
+            4 + (SaveManager.Instance != null ? SaveManager.Instance.Data.gridExtentLevel : 0);
+
+        // Placement caps, raised by the purchasable slot levels.
+        public static int MaxTurretSlots(SaveData data) => 4 + 2 * data.turretSlotLevel;
+        public static int MaxWallSlots(SaveData data)   => 10 + 5 * data.wallSlotLevel;
 
         [SerializeField] private StructureCatalog catalog;
         [SerializeField] private string levelId = SaveData.DefaultLevelId;
@@ -112,7 +118,7 @@ namespace BulletHeaven.UI
             _infoStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = Color.white } };
             _infoStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.024f);
             GUI.Label(new Rect(0, Screen.height * 0.08f, Screen.width, Screen.height * 0.05f),
-                      $"Resources: {save.Data.macroResources}    (Buy stocks a unit; tap empty cell to place, tap structure to return to stock)", _infoStyle);
+                      $"Resources: {save.Data.macroResources}    Turrets {PlacedCategoryCount(StructureType.Turret)}/{MaxTurretSlots(save.Data)}    Walls {PlacedCategoryCount(StructureType.Wall)}/{MaxWallSlots(save.Data)}    (Buy stocks a unit; tap empty cell to place, tap structure to return to stock)", _infoStyle);
 
             DrawPalette(save);
             DrawGrid(save);
@@ -256,12 +262,30 @@ namespace BulletHeaven.UI
             save.Save();
         }
 
+        // Placed structures of one category (turret vs wall) in the active layout.
+        private int PlacedCategoryCount(StructureType type)
+        {
+            int n = 0;
+            foreach (var p in Layout.structures)
+            {
+                var cfg = catalog.FindById(p.structureId);
+                if (cfg != null && cfg.type == type) n++;
+            }
+            return n;
+        }
+
+        private bool CategoryCapReached(SaveManager save, StructureType type) =>
+            type == StructureType.Turret
+                ? PlacedCategoryCount(type) >= MaxTurretSlots(save.Data)
+                : PlacedCategoryCount(type) >= MaxWallSlots(save.Data);
+
         // Placing consumes an inventory unit; no resources change hands.
         private void PlaceFromInventory(SaveManager save, Vector2Int cell)
         {
             var cfg = catalog.structures[_selectedPaletteIndex];
             if (cfg == null) return;
             if (AvailableCount(save, cfg) <= 0) return;
+            if (CategoryCapReached(save, cfg.type)) return;
             // Footprint must stay inside the designer grid (anchor is bottom-left).
             if (cell.x + cfg.footprint.x - 1 > GridExtent ||
                 cell.y + cfg.footprint.y - 1 > GridExtent) return;
