@@ -18,7 +18,12 @@ namespace BulletHeaven.Structures
         [Header("Placement")]
         public Vector2Int footprint = Vector2Int.one;
         public int macroCost = 10;           // hub designer purchase price (macro-resources)
+        [Tooltip("Tech id required before this appears in the designer palette (empty = always available)")]
+        public string requiresTechId;
         public GameObject prefab;
+
+        public bool IsUnlocked(Core.SaveData data) =>
+            string.IsNullOrEmpty(requiresTechId) || data.unlockedTechIds.Contains(requiresTechId);
 
         [Serializable]
         public class TierData

@@ -174,10 +174,15 @@ namespace BulletHeaven.UI
             float sideW = Screen.width * 0.062f;
             float gap   = Screen.width * 0.006f;
 
+            int visibleRow = 0;
             for (int i = 0; i < catalog.structures.Length; i++)
             {
                 var cfg = catalog.structures[i];
-                float rowY = Screen.height * (0.15f + i * 0.062f);
+                // Tech-gated entries stay hidden until their tech is unlocked.
+                if (!cfg.IsUnlocked(save.Data)) continue;
+
+                float rowY = Screen.height * (0.15f + visibleRow * 0.062f);
+                visibleRow++;
                 var rect = new Rect(x, rowY, w, h);
 
                 int owned     = save.Data.GetOwnedCount(cfg.structureId);
@@ -318,6 +323,7 @@ namespace BulletHeaven.UI
         // Buying stocks the inventory; it never places anything by itself.
         private void BuyTurret(SaveManager save, StructureConfig cfg)
         {
+            if (!cfg.IsUnlocked(save.Data)) return;
             int cost = ScaledCost(cfg.macroCost, save.Data.GetOwnedCount(cfg.structureId));
             if (save.Data.macroResources < cost) return;
 
@@ -347,7 +353,7 @@ namespace BulletHeaven.UI
         private void PlaceFromInventory(SaveManager save, Vector2Int cell)
         {
             var cfg = catalog.structures[_selectedPaletteIndex];
-            if (cfg == null) return;
+            if (cfg == null || !cfg.IsUnlocked(save.Data)) return;
             if (AvailableCount(save, cfg) <= 0) return;
             if (CategoryCapReached(save, cfg.type)) return;
             // Footprint must stay inside the designer grid (anchor is bottom-left).
