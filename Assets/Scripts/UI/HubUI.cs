@@ -121,6 +121,19 @@ namespace BulletHeaven.UI
                       $"Resources: {save.Data.macroResources}", _resourceLabelStyle);
             GUI.Label(new Rect(panelX, panelY + panelH * 0.2f, panelW, panelH * 0.15f),
                       $"Tiers Unlocked: {save.Data.unlockedTiers}", _resourceLabelStyle);
+            GUI.Label(new Rect(panelX, panelY + panelH * 0.32f, panelW, panelH * 0.12f),
+                      $"Lives: {save.Data.livesPurchased}/{SaveManager.MaxLives}", _resourceLabelStyle);
+
+            // Lives upgrade: unlocks respawn-at-base, one respawn per life per run
+            if (save.Data.livesPurchased < SaveManager.MaxLives)
+            {
+                _nodeBtnStyle ??= new GUIStyle(GUI.skin.button) { wordWrap = true };
+                var lifeRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.42f, panelW * 0.8f, panelH * 0.11f));
+                GUI.enabled = save.CanPurchaseLife;
+                if (GUI.Button(lifeRect, $"Buy Life (respawn at base)\ncost {save.NextLifeCost}", _nodeBtnStyle))
+                    save.PurchaseLife();
+                GUI.enabled = true;
+            }
 
             _startBtnStyle ??= new GUIStyle(GUI.skin.button);
             _startBtnStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.035f);

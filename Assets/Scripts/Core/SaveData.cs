@@ -11,6 +11,9 @@ namespace BulletHeaven.Core
         public int macroResources;
         public int passiveTreePoints;
         public int unlockedTiers = 1;
+        // Hub lives upgrade: 0 = locked (v0 behavior — death ends the run).
+        // Each level bought = one respawn-at-base per run.
+        public int livesPurchased;
         public List<PassiveAllocation> passiveTreeAllocations = new();
 
         // Base layouts designed in the hub, keyed by level. v1 ships one arena,

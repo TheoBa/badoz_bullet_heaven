@@ -125,12 +125,14 @@ namespace BulletHeaven.Enemies
             var preview = new WavePreview { waveNumber = nextWave, isBossWave = _nextIsBossWave };
 
             if (_nextIsBossWave)
-            {
                 preview.entries.Add(new WavePreview.Entry { enemyName = "BOSS", count = 1 });
-            }
-            else if (cfg != null)
+
+            if (cfg != null)
             {
+                // Boss waves bring a half-size escort pack alongside the anchor.
                 int count = cfg.GetEnemyCount(nextWave);
+                if (_nextIsBossWave) count = Mathf.Max(1, count / 2);
+
                 var tally = new Dictionary<GameObject, int>();
                 for (int i = 0; i < count; i++)
                 {
@@ -162,16 +164,16 @@ namespace BulletHeaven.Enemies
                 _waitingForBoss = true;
                 OnBossWaveStarted?.Invoke();
             }
-            else
+
+            var spawnDelay = new WaitForSeconds(cfg.spawnInterval); // reused across the loop, not reallocated per-enemy
+            foreach (var prefab in _plannedSpawns)
             {
-                var spawnDelay = new WaitForSeconds(cfg.spawnInterval); // reused across the loop, not reallocated per-enemy
-                foreach (var prefab in _plannedSpawns)
-                {
-                    SpawnOneEnemy(prefab, cfg, tierMgr);
-                    yield return spawnDelay;
-                }
-                GameManager.Instance?.RunData.IncrementWave();
+                SpawnOneEnemy(prefab, cfg, tierMgr); // boss-wave plans hold the escort pack
+                yield return spawnDelay;
             }
+
+            if (!_nextIsBossWave)
+                GameManager.Instance?.RunData.IncrementWave();
 
             _spawning = false;
         }
