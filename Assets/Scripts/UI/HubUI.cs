@@ -1,5 +1,6 @@
 using UnityEngine;
 using BulletHeaven.Core;
+using BulletHeaven.Enemies;
 using BulletHeaven.Meta;
 using BulletHeaven.Player;
 
@@ -32,8 +33,39 @@ namespace BulletHeaven.UI
             var save = SaveManager.Instance;
 
             DrawBackground();
+            DrawEncampmentSelector(save);
             DrawPassiveTreePanel(save);
             DrawResourcePanel(save);
+        }
+
+        // Campaign target: which encampment the designer edits and runs launch into.
+        private void DrawEncampmentSelector(SaveManager save)
+        {
+            var catalog = Resources.Load<EncampmentCatalog>("EncampmentCatalog");
+            if (catalog == null || catalog.encampments == null || catalog.encampments.Length == 0) return;
+
+            _nodeBtnStyle ??= new GUIStyle(GUI.skin.button) { wordWrap = true };
+
+            float w = Screen.width * 0.13f;
+            float h = Screen.height * 0.045f;
+            float x = Screen.width * 0.68f;
+            float y = Screen.height * 0.10f;
+
+            for (int i = 0; i < catalog.encampments.Length; i++)
+            {
+                var enc = catalog.encampments[i];
+                if (enc == null) continue;
+
+                bool active = save.Data.selectedEncampmentId == enc.encampmentId;
+                GUI.backgroundColor = active ? new Color(0.4f, 0.9f, 0.5f) : Color.white;
+                var rect = MobileUI.EnsureMinSize(new Rect(x + i * (w + Screen.width * 0.008f), y, w, h));
+                if (GUI.Button(rect, enc.displayName, _nodeBtnStyle) && !active)
+                {
+                    save.Data.selectedEncampmentId = enc.encampmentId;
+                    save.Save();
+                }
+                GUI.backgroundColor = Color.white;
+            }
         }
 
         private void DrawBackground()

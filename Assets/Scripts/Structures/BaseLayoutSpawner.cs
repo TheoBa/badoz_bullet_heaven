@@ -9,8 +9,13 @@ namespace BulletHeaven.Structures
     public class BaseLayoutSpawner : MonoBehaviour
     {
         [SerializeField] private StructureCatalog catalog;
-        [SerializeField] private float  cellSize = 1.5f;
-        [SerializeField] private string levelId  = SaveData.DefaultLevelId;
+        [SerializeField] private float cellSize = 1.5f;
+
+        // Runs spawn the layout of whichever encampment the hub selected.
+        private string levelId =>
+            SaveManager.Instance != null
+                ? SaveManager.Instance.Data.selectedEncampmentId
+                : SaveData.DefaultLevelId;
 
         void Start()
         {
