@@ -99,6 +99,24 @@ namespace BulletHeaven.Core
             Save();
         }
 
+        // --- Lives upgrade (hub-gated respawn) ---
+
+        public const int MaxLives = 3;
+
+        public int NextLifeCost => 50 * (Data.livesPurchased + 1); // 50, 100, 150
+
+        public bool CanPurchaseLife =>
+            Data.livesPurchased < MaxLives && Data.macroResources >= NextLifeCost;
+
+        public bool PurchaseLife()
+        {
+            if (!CanPurchaseLife) return false;
+            Data.macroResources -= NextLifeCost;
+            Data.livesPurchased++;
+            Save();
+            return true;
+        }
+
         public float GetPassiveBonus(PassiveTreeData tree, StatType stat)
         {
             float total = 0f;

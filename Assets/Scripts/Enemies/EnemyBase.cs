@@ -20,6 +20,8 @@ namespace BulletHeaven.Enemies
         [SerializeField] protected float contactDamage   = 10f;
         [SerializeField] protected float xpValue         = 5f;
         [SerializeField] protected float resourceDropChance = 0.02f;
+        [SerializeField] protected float scrapDropChance = 0.25f;
+        [SerializeField] protected int   scrapValue      = 1;
 
         [Header("Aggro")]
         [SerializeField] protected EnemyAggroMode aggroMode = EnemyAggroMode.Hunter;
@@ -27,6 +29,8 @@ namespace BulletHeaven.Enemies
         public float MaxHP           => maxHP;
         public float XPValue         => xpValue;
         public float ResourceDropChance => resourceDropChance;
+        public float ScrapDropChance => scrapDropChance;
+        public int   ScrapValue      => scrapValue;
         public EnemyAggroMode AggroMode => aggroMode;
 
         protected float       CurrentHP;
@@ -109,7 +113,9 @@ namespace BulletHeaven.Enemies
             _isDead           = true;
             Rb.linearVelocity = Vector2.zero;
             OnDeath();
-            gameObject.SetActive(false);
+            // Destroy rather than deactivate: inactive corpses accumulated for the
+            // whole run (v0 leak). WaveSpawner's alive-tracking handles null fine.
+            Destroy(gameObject);
         }
 
         // Override in subclasses for special death FX; base notifies managers
@@ -117,6 +123,7 @@ namespace BulletHeaven.Enemies
         {
             GameManager.Instance?.RunData.AddKill();
             DropManager.Instance?.OnEnemyDied(this);
+            BulletHeaven.Skills.SynergyEffects.NotifyKill(transform.position);
         }
 
         void OnCollisionStay2D(Collision2D col)
