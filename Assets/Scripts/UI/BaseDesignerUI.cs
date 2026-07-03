@@ -166,10 +166,11 @@ namespace BulletHeaven.UI
             _paletteStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.022f);
 
             float x = Screen.width * 0.03f;
-            float w = Screen.width * 0.18f;
+            float w = Screen.width * 0.14f;
             float h = Screen.height * 0.09f;
 
-            float buyW = Screen.width * 0.075f;
+            float sideW = Screen.width * 0.065f;
+            float gap   = Screen.width * 0.008f;
 
             for (int i = 0; i < catalog.structures.Length; i++)
             {
@@ -179,19 +180,28 @@ namespace BulletHeaven.UI
 
                 int owned     = save.Data.GetOwnedCount(cfg.structureId);
                 int available = AvailableCount(save, cfg);
+                int upTier    = save.Data.GetTurretUpgradeTier(cfg.structureId);
 
                 bool selected = _selectedPaletteIndex == i;
                 GUI.backgroundColor = selected ? new Color(0.4f, 0.9f, 0.5f) : Color.white;
                 string size = cfg.footprint == Vector2Int.one ? "" : $" [{cfg.footprint.x}x{cfg.footprint.y}]";
-                if (GUI.Button(rect, $"{cfg.displayName}{size}\nstock {available}/{owned}", _paletteStyle))
+                string lvl  = upTier > 0 ? $" +{upTier * 10}%" : "";
+                if (GUI.Button(rect, $"{cfg.displayName}{size}{lvl}\nstock {available}/{owned}", _paletteStyle))
                     _selectedPaletteIndex = i;
                 GUI.backgroundColor = Color.white;
 
                 int cost = ScaledCost(cfg.macroCost, owned);
-                var buyRect = MobileUI.EnsureMinSize(new Rect(x + w + Screen.width * 0.008f, rowY, buyW, h));
+                var buyRect = MobileUI.EnsureMinSize(new Rect(x + w + gap, rowY, sideW, h));
                 GUI.enabled = save.Data.macroResources >= cost;
                 if (GUI.Button(buyRect, $"Buy\n{cost}", _paletteStyle))
                     BuyTurret(save, cfg);
+
+                // Global per-type research: +10% HP & damage per level, all instances.
+                var upRect = MobileUI.EnsureMinSize(new Rect(x + w + gap * 2f + sideW, rowY, sideW, h));
+                bool maxed = upTier >= SaveManager.MaxTurretUpgradeTier;
+                GUI.enabled = save.CanPurchaseTurretUpgrade(cfg);
+                if (GUI.Button(upRect, maxed ? "Up\nMAX" : $"Up L{upTier + 1}\n{save.NextTurretUpgradeCost(cfg)}", _paletteStyle))
+                    save.PurchaseTurretUpgrade(cfg);
                 GUI.enabled = true;
             }
         }

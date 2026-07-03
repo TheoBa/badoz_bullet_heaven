@@ -52,7 +52,8 @@ namespace BulletHeaven.Structures
             go.transform.position = transform.position;
             go.transform.rotation = Quaternion.identity;
             go.GetComponent<Bullet>().Init(
-                _sharedBulletPool, dir, tier.bulletSpeed, SynergyEffects.GetTurretDamage(tier.damage),
+                _sharedBulletPool, dir, tier.bulletSpeed,
+                SynergyEffects.GetTurretDamage(tier.damage * GlobalUpgradeMultiplier),
                 maxRange: tier.range + 2f);
         }
 

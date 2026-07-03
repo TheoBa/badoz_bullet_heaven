@@ -12,7 +12,17 @@ namespace BulletHeaven.Structures
 
         public StructureConfig Config      => config;
         public int             TierIndex   { get; private set; }
-        public float           MaxHP       => config != null ? config.GetTier(TierIndex).maxHP : 1f;
+
+        // Global per-type research multiplier (hub sink into SaveData.turretUpgradeTiers):
+        // +10% HP and damage per level, applied atop the per-instance TierData values.
+        public int GlobalUpgradeTier =>
+            config != null && SaveManager.Instance != null
+                ? SaveManager.Instance.Data.GetTurretUpgradeTier(config.structureId)
+                : 0;
+        public float GlobalUpgradeMultiplier => 1f + 0.10f * GlobalUpgradeTier;
+
+        public float MaxHP =>
+            config != null ? config.GetTier(TierIndex).maxHP * GlobalUpgradeMultiplier : 1f;
         public float           CurrentHP   { get; private set; }
         public bool            IsDestroyed { get; private set; }
 

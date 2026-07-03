@@ -78,8 +78,10 @@ Branch-per-feature per `CLAUDE.md`. Ordered so each phase is playable/testable a
   - New adjacency query (`WorldGrid` gains `GetAdjacentPlacements(cell)`, or a `WallBondQuery` helper mirroring `StructureRegistry`) checking 4 neighbor cells for other Wall-type structures. Bonding = connector-sprite rendering + (simplest v1.1 scope) shared HP pool for bonded runs. Lands after #1 since it's conceptually similar multi-cell-unit rendering.
   - *Shipped:* `WorldGrid.GetAdjacentPlacements` (+4 edit-mode tests); `WallBonds` static registry flood-fills bonded groups by grid anchor, spawns connector sprites for every adjacent pair (not just traversal edges, so wall loops render fully), lazily rebuilds via `MarkDirty` on wall enable/disable; `StructureBase.TakeDamage` splits damage evenly across a bonded group; designer tints bonded walls steel-blue.
   - *Verified in play mode:* 15-wall layout formed one group with connectors spawned; 60 damage to one wall drained every member by exactly 4 (60/15). 21/21 edit-mode tests, clean compile.
-- [ ] 8. **Turret property upgrade sink (global per-type)** — `feature/turret-property-upgrades`
+- [x] 8. **Turret property upgrade sink (global per-type)** — `feature/turret-property-upgrades`
   - New hub UI sink (palette per-type "Upgrade" button or new panel) spending macro-resources into `SaveData.turretUpgradeTiers`. `StructureConfig.GetTier()` (`StructureConfig.cs:41`)/`StructureBase`'s stat resolution needs a multiplier layer reading the global upgrade tier for that `structureId`, applied atop the existing per-tier `TierData` values.
+  - *Resolved open question:* upgradeable properties = HP + damage, +10%/level, max 5 levels; cost = `macroCost * 3 * (level+1)`. Multiplier lives in `StructureBase.GlobalUpgradeMultiplier` (feeds `MaxHP` and `TurretTower.Fire`), leaving `TierData`/`PlacedStructure` untouched.
+  - *Verified in play mode:* setting tier 3 on the turret type raised a live tower's MaxHP 80→104 instantly (global, no respawn) and reverted cleanly. Palette shows `+n0%` badge and per-type Up button. 21/21 tests, clean compile.
 
 ### Phase 3 — New turret types & tech unlocks (depends on Phase 2's inventory model)
 
