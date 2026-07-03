@@ -20,6 +20,8 @@ namespace BulletHeaven.Enemies
         [SerializeField] protected float contactDamage   = 10f;
         [SerializeField] protected float xpValue         = 5f;
         [SerializeField] protected float resourceDropChance = 0.02f;
+        [SerializeField] protected float scrapDropChance = 0.25f;
+        [SerializeField] protected int   scrapValue      = 1;
 
         [Header("Aggro")]
         [SerializeField] protected EnemyAggroMode aggroMode = EnemyAggroMode.Hunter;
@@ -27,6 +29,8 @@ namespace BulletHeaven.Enemies
         public float MaxHP           => maxHP;
         public float XPValue         => xpValue;
         public float ResourceDropChance => resourceDropChance;
+        public float ScrapDropChance => scrapDropChance;
+        public int   ScrapValue      => scrapValue;
         public EnemyAggroMode AggroMode => aggroMode;
 
         protected float       CurrentHP;

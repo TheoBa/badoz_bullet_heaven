@@ -138,6 +138,8 @@ namespace BulletHeaven.UI
         {
             _resourceStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerRight, normal = { textColor = Color.white } };
             _resourceStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.022f);
+            var scrapRect = new Rect(Screen.width - Screen.width * 0.27f - MobileUI.SafeRight, Screen.height * 0.85f - MobileUI.SafeBottom, Screen.width * 0.25f, Screen.height * 0.05f);
+            GUI.Label(scrapRect, $"Scrap: {gm.RunData.CurrentScrap}", _resourceStyle);
             var rect = new Rect(Screen.width - Screen.width * 0.27f - MobileUI.SafeRight, Screen.height * 0.9f - MobileUI.SafeBottom, Screen.width * 0.25f, Screen.height * 0.05f);
             GUI.Label(rect, $"Resources: {gm.RunData.ResourcesEarnedThisRun}", _resourceStyle);
         }

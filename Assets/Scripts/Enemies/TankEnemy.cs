@@ -12,6 +12,7 @@ namespace BulletHeaven.Enemies
             moveSpeed     = 1.2f;
             contactDamage = 20f;
             xpValue       = 15f;
+            scrapValue    = 3;
             aggroMode     = EnemyAggroMode.Siege;
         }
     }

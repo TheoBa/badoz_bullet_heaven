@@ -12,6 +12,8 @@ namespace BulletHeaven.Core
         public int   CurrentLevel           { get; private set; }
         public float CurrentXP              { get; private set; }
         public int   ResourcesEarnedThisRun { get; private set; }
+        public int   CurrentScrap           { get; private set; }
+        public int   ScrapEarnedThisRun     { get; private set; }
         public int   EnemiesKilled          { get; private set; }
         public float RunStartTime           { get; private set; }
 
@@ -25,6 +27,8 @@ namespace BulletHeaven.Core
             CurrentLevel           = 1;
             CurrentXP              = 0f;
             ResourcesEarnedThisRun = 0;
+            CurrentScrap           = 0;
+            ScrapEarnedThisRun     = 0;
             EnemiesKilled          = 0;
             RunStartTime           = Time.time;
             _ownedSkills.Clear();
@@ -35,6 +39,20 @@ namespace BulletHeaven.Core
         public void IncrementLevel()  => CurrentLevel++;
         public void AddXP(float xp)   => CurrentXP += xp;
         public void AddResource(int n) => ResourcesEarnedThisRun += n;
+
+        // Scrap: in-run build currency. Earned from drops and resource zones; vanishes at run end.
+        public void AddScrap(int n)
+        {
+            CurrentScrap       += n;
+            ScrapEarnedThisRun += n;
+        }
+
+        public bool SpendScrap(int n)
+        {
+            if (n < 0 || CurrentScrap < n) return false;
+            CurrentScrap -= n;
+            return true;
+        }
         public void AddKill()          => EnemiesKilled++;
         public void AddSkill(SkillBase skill) => _ownedSkills.Add(skill);
 
