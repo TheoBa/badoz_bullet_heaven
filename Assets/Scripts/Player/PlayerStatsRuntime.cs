@@ -10,6 +10,7 @@ namespace BulletHeaven.Player
     {
         [SerializeField] private PlayerStats      baseStats;
         [SerializeField] private PassiveTreeData  passiveTree;
+        [SerializeField] private HeroTreeData     heroTree; // falls back to Resources/HeroTreeData
 
         // Current HP
         public float CurrentHP  { get; private set; }
@@ -52,11 +53,15 @@ namespace BulletHeaven.Player
             _runBonuses.Clear();
             IsDead = false;
 
-            if (passiveTree != null && SaveManager.Instance != null)
+            if (heroTree == null) heroTree = Resources.Load<HeroTreeData>("HeroTreeData");
+
+            if (SaveManager.Instance != null)
             {
                 foreach (StatType stat in System.Enum.GetValues(typeof(StatType)))
                 {
-                    float hubBonus = SaveManager.Instance.GetPassiveBonus(passiveTree, stat);
+                    float hubBonus = 0f;
+                    if (passiveTree != null) hubBonus += SaveManager.Instance.GetPassiveBonus(passiveTree, stat);
+                    if (heroTree != null)    hubBonus += SaveManager.Instance.GetHeroBonus(heroTree, stat);
                     if (hubBonus != 0f) AddRunBonus(stat, hubBonus);
                 }
             }

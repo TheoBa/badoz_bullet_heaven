@@ -1,0 +1,152 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 71b5afd1317c4dfc8857686104542f80, type: 3}
+  m_Name: HeroTreeData
+  m_EditorClassIdentifier: Assembly-CSharp::BulletHeaven.Meta.HeroTreeData
+  nodes:
+  - nodeId: hero_hp_1
+    displayName: Tough Skin
+    stat: 0
+    statDelta: 10
+    costHeroPoints: 1
+    prerequisiteNodeIds: []
+  - nodeId: hero_hp_2
+    displayName: Hardened
+    stat: 0
+    statDelta: 10
+    costHeroPoints: 1
+    prerequisiteNodeIds:
+    - hero_hp_1
+  - nodeId: hero_hp_3
+    displayName: Bulwark
+    stat: 0
+    statDelta: 15
+    costHeroPoints: 1
+    prerequisiteNodeIds:
+    - hero_hp_2
+    - hero_dm_2
+  - nodeId: hero_hp_4
+    displayName: Juggernaut
+    stat: 0
+    statDelta: 15
+    costHeroPoints: 1
+    prerequisiteNodeIds:
+    - hero_hp_3
+  - nodeId: hero_hp_5
+    displayName: Immortal
+    stat: 0
+    statDelta: 20
+    costHeroPoints: 2
+    prerequisiteNodeIds:
+    - hero_hp_4
+  - nodeId: hero_sp_1
+    displayName: Fleet Foot
+    stat: 1
+    statDelta: 0.2
+    costHeroPoints: 1
+    prerequisiteNodeIds: []
+  - nodeId: hero_sp_2
+    displayName: Sprinter
+    stat: 1
+    statDelta: 0.2
+    costHeroPoints: 1
+    prerequisiteNodeIds:
+    - hero_sp_1
+  - nodeId: hero_sp_3
+    displayName: Windrunner
+    stat: 1
+    statDelta: 0.3
+    costHeroPoints: 1
+    prerequisiteNodeIds:
+    - hero_sp_2
+  - nodeId: hero_sp_4
+    displayName: Lightning Step
+    stat: 1
+    statDelta: 0.4
+    costHeroPoints: 2
+    prerequisiteNodeIds:
+    - hero_sp_3
+  - nodeId: hero_dm_1
+    displayName: Sharpened
+    stat: 2
+    statDelta: 0.05
+    costHeroPoints: 1
+    prerequisiteNodeIds: []
+  - nodeId: hero_dm_2
+    displayName: Deadly
+    stat: 2
+    statDelta: 0.05
+    costHeroPoints: 1
+    prerequisiteNodeIds:
+    - hero_dm_1
+  - nodeId: hero_dm_3
+    displayName: Brutal
+    stat: 2
+    statDelta: 0.08
+    costHeroPoints: 1
+    prerequisiteNodeIds:
+    - hero_dm_2
+    - hero_sp_2
+  - nodeId: hero_dm_4
+    displayName: Merciless
+    stat: 2
+    statDelta: 0.1
+    costHeroPoints: 1
+    prerequisiteNodeIds:
+    - hero_dm_3
+  - nodeId: hero_dm_5
+    displayName: Annihilator
+    stat: 2
+    statDelta: 0.12
+    costHeroPoints: 2
+    prerequisiteNodeIds:
+    - hero_dm_4
+  - nodeId: hero_xp_1
+    displayName: Quick Study
+    stat: 3
+    statDelta: 0.05
+    costHeroPoints: 1
+    prerequisiteNodeIds: []
+  - nodeId: hero_xp_2
+    displayName: Scholar
+    stat: 3
+    statDelta: 0.08
+    costHeroPoints: 1
+    prerequisiteNodeIds:
+    - hero_xp_1
+  - nodeId: hero_xp_3
+    displayName: Savant
+    stat: 3
+    statDelta: 0.12
+    costHeroPoints: 2
+    prerequisiteNodeIds:
+    - hero_xp_2
+  - nodeId: hero_pr_1
+    displayName: Long Reach
+    stat: 4
+    statDelta: 0.3
+    costHeroPoints: 1
+    prerequisiteNodeIds: []
+  - nodeId: hero_pr_2
+    displayName: Magnetic
+    stat: 4
+    statDelta: 0.4
+    costHeroPoints: 1
+    prerequisiteNodeIds:
+    - hero_pr_1
+  - nodeId: hero_pr_3
+    displayName: Event Horizon
+    stat: 4
+    statDelta: 0.5
+    costHeroPoints: 2
+    prerequisiteNodeIds:
+    - hero_pr_2
