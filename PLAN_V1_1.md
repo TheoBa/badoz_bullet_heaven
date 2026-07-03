@@ -62,8 +62,10 @@ Branch-per-feature per `CLAUDE.md`. Ordered so each phase is playable/testable a
 
 ### Phase 2 — Base designer overhaul (depends on Phase 1)
 
-- [ ] 4. **Turret inventory (buy/place decoupling) + per-type cost scaling** — `feature/turret-inventory`
+- [x] 4. **Turret inventory (buy/place decoupling) + per-type cost scaling** — `feature/turret-inventory`
   - Split `TryPlace()` (`BaseDesignerUI.cs:186-197`) into `BuyTurret(cfg)` (spends resources scaled by `ownedTurrets` count for that `structureId`, increments inventory) and `PlaceFromInventory(cfg, cell)` (decrements inventory, no spend, fails at 0). `Sell()` (`BaseDesignerUI.cs:199-206`) becomes "return to inventory," replacing full-refund-on-sell. `DrawPalette()` (`BaseDesignerUI.cs:84-104`) needs a Buy affordance separate from place, plus inventory counts.
+  - *Resolved open question:* cost formula = `round(baseCost * 1.25^owned)` — 1.5^n made wall #16 cost 1314 (observed live), 1.25^n keeps bulk types affordable. `ownedTurrets.count` = total units owned (placed or not); available = owned − placed-in-layout, so "sell" is just removal.
+  - *Verified in play mode:* palette shows stock available/owned + Buy button with scaled cost (screenshots); pre-inventory saves grandfathered (18 placed structures → owned counts); invalid multi-cell placement pruned back to stock on rebuild; 2x2/3x1 placements render as single spanning buttons. 17/17 tests, clean compile.
 - [ ] 5. **Purchasable grid size + turret/wall slot caps** — `feature/base-upgrades`
   - `GridExtent` (`BaseDesignerUI.cs:14`) becomes a computed property off `gridExtentLevel`, growing from 4 toward ~10 (20x20 total). New hub upgrade-purchase UI spending macro-resources to increment `gridExtentLevel`/`turretSlotLevel`/`wallSlotLevel`. `TryPlace`/`PlaceFromInventory` gain a slot-count cap check.
 - [ ] 6. **3 concurrent base loadouts** — `feature/base-loadouts`
