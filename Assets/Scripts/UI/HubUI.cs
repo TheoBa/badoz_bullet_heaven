@@ -128,23 +128,52 @@ namespace BulletHeaven.UI
             if (save.Data.livesPurchased < SaveManager.MaxLives)
             {
                 _nodeBtnStyle ??= new GUIStyle(GUI.skin.button) { wordWrap = true };
-                var lifeRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.42f, panelW * 0.8f, panelH * 0.11f));
+                var lifeRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.40f, panelW * 0.8f, panelH * 0.09f));
                 GUI.enabled = save.CanPurchaseLife;
                 if (GUI.Button(lifeRect, $"Buy Life (respawn at base)\ncost {save.NextLifeCost}", _nodeBtnStyle))
                     save.PurchaseLife();
                 GUI.enabled = true;
             }
 
+            DrawBaseUpgradeRow(save, panelX, panelY + panelH * 0.51f, panelW, panelH * 0.10f);
+
             _startBtnStyle ??= new GUIStyle(GUI.skin.button);
             _startBtnStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.035f);
 
-            var designerRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.55f, panelW * 0.8f, panelH * 0.15f));
+            var designerRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.64f, panelW * 0.8f, panelH * 0.13f));
             if (baseDesigner != null && GUI.Button(designerRect, "Base Designer", _startBtnStyle))
                 baseDesigner.Open();
 
-            var startRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.75f, panelW * 0.8f, panelH * 0.15f));
+            var startRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.80f, panelW * 0.8f, panelH * 0.13f));
             if (GUI.Button(startRect, "Start Run", _startBtnStyle))
                 GameManager.Instance?.StartRun();
+        }
+
+        // Base capacity sinks: designer grid size and turret/wall slot caps.
+        private void DrawBaseUpgradeRow(SaveManager save, float x, float y, float w, float h)
+        {
+            _nodeBtnStyle ??= new GUIStyle(GUI.skin.button) { wordWrap = true };
+            float btnW = w * 0.30f;
+
+            var gridRect = MobileUI.EnsureMinSize(new Rect(x + w * 0.02f, y, btnW, h));
+            bool gridMaxed = save.Data.gridExtentLevel >= SaveManager.MaxGridExtentLevel;
+            GUI.enabled = save.CanPurchaseGridExtent;
+            if (GUI.Button(gridRect, gridMaxed ? "Grid\nMAX" : $"Grid +1\ncost {save.NextGridExtentCost}", _nodeBtnStyle))
+                save.PurchaseGridExtent();
+
+            var turretRect = MobileUI.EnsureMinSize(new Rect(x + w * 0.35f, y, btnW, h));
+            bool turretMaxed = save.Data.turretSlotLevel >= SaveManager.MaxTurretSlotLevel;
+            GUI.enabled = save.CanPurchaseTurretSlot;
+            if (GUI.Button(turretRect, turretMaxed ? "T slots\nMAX" : $"T slots +2\ncost {save.NextTurretSlotCost}", _nodeBtnStyle))
+                save.PurchaseTurretSlot();
+
+            var wallRect = MobileUI.EnsureMinSize(new Rect(x + w * 0.68f, y, btnW, h));
+            bool wallMaxed = save.Data.wallSlotLevel >= SaveManager.MaxWallSlotLevel;
+            GUI.enabled = save.CanPurchaseWallSlot;
+            if (GUI.Button(wallRect, wallMaxed ? "W slots\nMAX" : $"W slots +5\ncost {save.NextWallSlotCost}", _nodeBtnStyle))
+                save.PurchaseWallSlot();
+
+            GUI.enabled = true;
         }
     }
 }

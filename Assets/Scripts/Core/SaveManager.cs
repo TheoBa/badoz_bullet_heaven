@@ -117,6 +117,50 @@ namespace BulletHeaven.Core
             return true;
         }
 
+        // --- Base capacity upgrades (v1.1 hub sinks) ---
+
+        public const int MaxGridExtentLevel = 6; // extent 4 → 10 (up to 21x21 cells)
+        public const int MaxTurretSlotLevel = 8; // 4 → 20 turret slots
+        public const int MaxWallSlotLevel   = 8; // 10 → 50 wall slots
+
+        public int NextGridExtentCost => 75 * (Data.gridExtentLevel + 1);
+        public int NextTurretSlotCost => 60 * (Data.turretSlotLevel + 1);
+        public int NextWallSlotCost   => 40 * (Data.wallSlotLevel + 1);
+
+        public bool CanPurchaseGridExtent =>
+            Data.gridExtentLevel < MaxGridExtentLevel && Data.macroResources >= NextGridExtentCost;
+        public bool CanPurchaseTurretSlot =>
+            Data.turretSlotLevel < MaxTurretSlotLevel && Data.macroResources >= NextTurretSlotCost;
+        public bool CanPurchaseWallSlot =>
+            Data.wallSlotLevel < MaxWallSlotLevel && Data.macroResources >= NextWallSlotCost;
+
+        public bool PurchaseGridExtent()
+        {
+            if (!CanPurchaseGridExtent) return false;
+            Data.macroResources -= NextGridExtentCost;
+            Data.gridExtentLevel++;
+            Save();
+            return true;
+        }
+
+        public bool PurchaseTurretSlot()
+        {
+            if (!CanPurchaseTurretSlot) return false;
+            Data.macroResources -= NextTurretSlotCost;
+            Data.turretSlotLevel++;
+            Save();
+            return true;
+        }
+
+        public bool PurchaseWallSlot()
+        {
+            if (!CanPurchaseWallSlot) return false;
+            Data.macroResources -= NextWallSlotCost;
+            Data.wallSlotLevel++;
+            Save();
+            return true;
+        }
+
         public float GetPassiveBonus(PassiveTreeData tree, StatType stat)
         {
             float total = 0f;
