@@ -70,8 +70,10 @@ Branch-per-feature per `CLAUDE.md`. Ordered so each phase is playable/testable a
   - `GridExtent` (`BaseDesignerUI.cs:14`) becomes a computed property off `gridExtentLevel`, growing from 4 toward ~10 (20x20 total). New hub upgrade-purchase UI spending macro-resources to increment `gridExtentLevel`/`turretSlotLevel`/`wallSlotLevel`. `TryPlace`/`PlaceFromInventory` gain a slot-count cap check.
   - *Shipped:* extent 4+level (max 10 → 21x21); turret slots 4+2/level (max 20), wall slots 10+5/level (max 50); costs 75/60/40 × (level+1), purchase buttons in the hub resource panel (lives pattern). Designer header shows live `Turrets n/cap  Walls n/cap`.
   - *Verified in play mode:* bought 2 grid levels (1000→775 res), grid visibly grew 9x9→13x13 with existing layout intact (screenshot); slot caps render 3/4 and 15/10 for the pre-upgrade save. 17/17 tests, clean compile.
-- [ ] 6. **3 concurrent base loadouts** — `feature/base-loadouts`
+- [x] 6. **3 concurrent base loadouts** — `feature/base-loadouts`
   - Extend `GetOrCreateLayout()` (`SaveData.cs:46-55`) to key by `(levelId, loadoutSlot)`. `BaseDesignerUI.Layout` (`BaseDesignerUI.cs:45`) gains an `_activeSlot` field with a slot-switcher UI. `BaseLayoutSpawner.cs:13,20` reads the active slot per encampment at run start.
+  - *Shipped:* active slot persists in `EncampmentState.activeLoadoutSlot` (not a transient field) so the designer selection is exactly what runs spawn; legacy 1-arg `GetOrCreateLayout` resolves slot 0 (old saves untouched); L1/L2/L3 switcher in the designer's left column. Loadouts draw from the shared turret inventory independently.
+  - *Verified:* (levelId, slot) lookup keeps 3 distinct layouts that JsonUtility round-trips, legacy overload resolves slot 0 — via `script-execute`; clean compile, 17/17 tests.
 - [ ] 7. **Wall adjacency bonding** — `feature/wall-bonding`
   - New adjacency query (`WorldGrid` gains `GetAdjacentPlacements(cell)`, or a `WallBondQuery` helper mirroring `StructureRegistry`) checking 4 neighbor cells for other Wall-type structures. Bonding = connector-sprite rendering + (simplest v1.1 scope) shared HP pool for bonded runs. Lands after #1 since it's conceptually similar multi-cell-unit rendering.
 - [ ] 8. **Turret property upgrade sink (global per-type)** — `feature/turret-property-upgrades`

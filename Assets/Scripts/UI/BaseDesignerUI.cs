@@ -50,7 +50,17 @@ namespace BulletHeaven.UI
 
         public void Close() => IsOpen = false;
 
-        private SaveData.BaseLayout Layout => SaveManager.Instance.Data.GetOrCreateLayout(levelId);
+        // Active loadout slot persists per level alongside encampment state, so
+        // runs (BaseLayoutSpawner) spawn whichever loadout was last selected.
+        private int ActiveSlot
+        {
+            get => SaveManager.Instance.Data.GetOrCreateEncampment(levelId).activeLoadoutSlot;
+            set => SaveManager.Instance.Data.GetOrCreateEncampment(levelId).activeLoadoutSlot =
+                       Mathf.Clamp(value, 0, SaveData.LoadoutSlots - 1);
+        }
+
+        private SaveData.BaseLayout Layout =>
+            SaveManager.Instance.Data.GetOrCreateLayout(levelId, ActiveSlot);
 
         private void RebuildGridFromSave()
         {
@@ -120,9 +130,34 @@ namespace BulletHeaven.UI
             GUI.Label(new Rect(0, Screen.height * 0.08f, Screen.width, Screen.height * 0.05f),
                       $"Resources: {save.Data.macroResources}    Turrets {PlacedCategoryCount(StructureType.Turret)}/{MaxTurretSlots(save.Data)}    Walls {PlacedCategoryCount(StructureType.Wall)}/{MaxWallSlots(save.Data)}    (Buy stocks a unit; tap empty cell to place, tap structure to return to stock)", _infoStyle);
 
+            DrawLoadoutSwitcher(save);
             DrawPalette(save);
             DrawGrid(save);
             DrawFooter(save);
+        }
+
+        // Three concurrent loadouts per level; the active one is what runs spawn.
+        private void DrawLoadoutSwitcher(SaveManager save)
+        {
+            _paletteStyle ??= new GUIStyle(GUI.skin.button) { wordWrap = true };
+
+            float w = Screen.width * 0.055f;
+            float h = Screen.height * 0.05f;
+            float y = Screen.height * 0.69f;
+
+            for (int slot = 0; slot < SaveData.LoadoutSlots; slot++)
+            {
+                var rect = MobileUI.EnsureMinSize(new Rect(Screen.width * (0.03f + slot * 0.065f), y, w, h));
+                bool active = ActiveSlot == slot;
+                GUI.backgroundColor = active ? new Color(0.4f, 0.9f, 0.5f) : Color.white;
+                if (GUI.Button(rect, $"L{slot + 1}", _paletteStyle) && !active)
+                {
+                    ActiveSlot = slot;
+                    save.Save();
+                    RebuildGridFromSave();
+                }
+                GUI.backgroundColor = Color.white;
+            }
         }
 
         private void DrawPalette(SaveManager save)

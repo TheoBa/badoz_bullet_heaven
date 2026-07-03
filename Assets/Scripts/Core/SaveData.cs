@@ -83,6 +83,7 @@ namespace BulletHeaven.Core
             public string encampmentId;
             public int    maxWaveCleared;
             public long   lastIdleCollectionUtcTicks;
+            public int    activeLoadoutSlot; // which of the 3 loadouts runs use
         }
 
         [Serializable]
@@ -93,12 +94,17 @@ namespace BulletHeaven.Core
             public int    y;
         }
 
-        public BaseLayout GetOrCreateLayout(string levelId)
+        public const int LoadoutSlots = 3;
+
+        // Old saves carry slot-0 layouts only, which this resolves fine.
+        public BaseLayout GetOrCreateLayout(string levelId) => GetOrCreateLayout(levelId, 0);
+
+        public BaseLayout GetOrCreateLayout(string levelId, int loadoutSlot)
         {
-            var layout = baseLayouts.Find(l => l.levelId == levelId);
+            var layout = baseLayouts.Find(l => l.levelId == levelId && l.loadoutSlot == loadoutSlot);
             if (layout == null)
             {
-                layout = new BaseLayout { levelId = levelId };
+                layout = new BaseLayout { levelId = levelId, loadoutSlot = loadoutSlot };
                 baseLayouts.Add(layout);
             }
             return layout;
