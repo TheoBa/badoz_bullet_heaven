@@ -50,7 +50,12 @@ namespace BulletHeaven.UI
 
             _titleStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
             _titleStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.06f);
-            string title = gm.LastRunResult == RunResult.FullClear ? "VICTORY!" : "RUN OVER";
+            string title = gm.LastRunResult switch
+            {
+                RunResult.FullClear     => "VICTORY!",
+                RunResult.BaseDestroyed => "BASE DESTROYED",
+                _                       => "RUN OVER"
+            };
             GUI.Label(new Rect(0, Screen.height * 0.15f, Screen.width, Screen.height * 0.15f), title, _titleStyle);
 
             _statStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = Color.white } };

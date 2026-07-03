@@ -14,6 +14,7 @@ namespace BulletHeaven.Core
     {
         Death,
         TierComplete,
-        FullClear
+        FullClear,
+        BaseDestroyed
     }
 }
