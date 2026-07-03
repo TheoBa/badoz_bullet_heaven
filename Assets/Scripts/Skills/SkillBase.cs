@@ -3,7 +3,7 @@ using BulletHeaven.Player;
 
 namespace BulletHeaven.Skills
 {
-    public enum SkillCategory { Offensive, Defensive, Utility }
+    public enum SkillCategory { Offensive, Defensive, Utility, Synergy }
 
     public abstract class SkillBase : ScriptableObject
     {
