@@ -44,51 +44,61 @@ Branch-per-feature per `CLAUDE.md`. Ordered so each phase is playable/testable.
 
 ### Phase 1 — Foundations
 
-- [ ] 1. **Base core entity** — `feature/base-core`
+- [x] 1. **Base core entity** — `feature/base-core` (PR #23)
   - `BaseCore` structure in Run scene: HP, `IDamageable`, run ends on destruction (reuse `RunSummaryUI` flow). HUD shows base HP alongside player HP.
-- [ ] 2. **World grid system** — `feature/grid-system`
-  - Grid coordinates, cell occupancy, placement validation, grid↔world conversion. Foundation for both hub designer and run placement. Edit-mode tests.
-- [ ] 3. **Enemy aggro rework** — `feature/enemy-aggro`
-  - Target-selection abstraction on `EnemyBase`: siege behavior (path to base, attack structures) vs hunter behavior (current chase-player). Assign per enemy type; Walker/Tank → siege variants, Charger stays a hunter, or introduce a dedicated siege unit.
-- [ ] 4. **Scrap economy + resource zones** — `feature/scrap-economy`
+- [x] 2. **World grid system** — `feature/grid-system` (PR #24)
+  - Grid coordinates, cell occupancy, placement validation, grid↔world conversion. Foundation for both hub designer and run placement. 17 edit-mode tests passing.
+- [x] 3. **Enemy aggro rework** — `feature/enemy-aggro` (PR #25)
+  - Target-selection abstraction on `EnemyBase`: siege behavior (path to base, attack structures) vs hunter behavior (current chase-player). Walker/Tank → siege, Charger stays a hunter; siege falls back to hunting when no structure lives.
+- [x] 4. **Scrap economy + resource zones** — `feature/scrap-economy` (PR #26)
   - Scrap drop (pooled, like `XPOrb`), scrap counter in HUD/`RunData`, resource zone spawner placing gather nodes in outer arena rings, rare macro-resource loot in zones.
 
 ### Phase 2 — Structures & waves
 
-- [ ] 5. **Structure framework** — `feature/structures`
-  - `StructureBase` (HP, `IDamageable`, grid footprint, upgrade tiers) + data-driven `StructureConfig` (ScriptableObjects). First concrete type: **turret tower** reusing `WeaponSystem`/`Bullet` pooling. Decide v1 roster here (walls? economy? buff zones?).
-- [ ] 6. **Build phase flow** — `feature/build-phase`
-  - Rework `WaveSpawner`/`TierManager`: wave cleared → build phase (timed, skippable) → next wave. Boss = siege wave; tier advance kept. Next-wave preview if telegraphing is adopted.
-- [ ] 7. **Build phase UI** — `feature/build-phase-ui`
-  - Spend scrap: upgrade structure tiers, repair, loadout tweaks. Touch-friendly (tap structure → action sheet).
+- [x] 5. **Structure framework** — `feature/structures` (PR #27)
+  - `StructureBase` (HP, `IDamageable`, grid footprint, upgrade tiers) + data-driven `StructureConfig` (ScriptableObjects). Turret tower reuses `Bullet` pooling. **v1 roster decided: Turret Tower + Wall** (economy/buff zones deferred past v1).
+- [x] 6. **Build phase flow** — `feature/build-phase` (PR #28)
+  - `WaveSpawner` reworked: wave cleared → build phase (timed, skippable) → next wave. Boss = siege wave; tier advance kept. **Telegraphing adopted**: next-wave composition pre-rolled and previewed.
+- [x] 7. **Build phase UI** — `feature/build-phase-ui` (PR #29)
+  - Spend scrap: upgrade structure tiers, repair (core repairable too, partial repairs allowed). Touch-friendly (tap structure → action sheet); Start Next Wave button skips.
 
 ### Phase 3 — Hub & meta
 
-- [ ] 8. **Hub base designer** — `feature/base-designer`
-  - Free grid placement UI around the core, buy/sell structures with macro-resources (free respec, consistent with passive tree). Layout persisted in `SaveData` (schema supports multiple levels).
-- [ ] 9. **Run instantiation of hub layout** — `feature/base-designer` (bundled)
-  - Run scene spawns the saved layout around `BaseCore` at run start.
-- [ ] 10. **Lives system (hub-gated)** — `feature/respawn-lives`
-  - Macro-resource hub upgrade unlocks respawn-at-base + N lives. Without it, player death = run over (v0 behavior).
+- [x] 8. **Hub base designer** — `feature/base-designer` (PR #30)
+  - 9×9 tap-a-cell grid placement UI around the core, buy/sell structures with macro-resources (full-refund sell + Clear All, consistent with passive tree). Layout persisted in `SaveData` (schema supports multiple levels via `levelId`).
+- [x] 9. **Run instantiation of hub layout** — `feature/base-designer` (bundled, PR #30)
+  - `BaseLayoutSpawner` spawns the saved layout around `BaseCore` at run start (cell (0,0) = core, 1.5u cells).
+- [x] 10. **Lives system (hub-gated)** — `feature/respawn-lives` (PR #31)
+  - Hub upgrade: up to 3 lives at 50/100/150 macro-resources. Respawn at base with full HP + 2s invulnerability, only while the core stands. Without it, player death = run over (v0 behavior).
 
 ### Phase 4 — Integration & polish
 
-- [ ] 11. **Synergy skills** — `feature/synergy-skills`
-  - New skill category in `SkillPool` bridging character ↔ base; added to `SkillPickUI` offers.
-- [ ] 12. **Boss siege waves** — `feature/boss-siege`
-  - `BossEnemy` reworked as siege-wave anchor with escorts; tier rewards unchanged.
-- [ ] 13. **HUD & UX pass** — `feature/hud-v1`
-  - Base HP, scrap, lives, build-phase timer, wave preview; mobile layout for grid interactions.
-- [ ] 14. **Balance & performance pass** — `feature/v1-balance`
-  - Wave/scrap/structure cost curves; pooling audit with structures + tower bullets in play; ~50 enemies + towers at 30fps+ on Android target.
+- [x] 11. **Synergy skills** — `feature/synergy-skills` (PR #32)
+  - New Synergy category in `SkillPool`: Targeting Uplink (turrets inherit player damage mult), Salvage Protocol (kills near structures repair them), Rally Beacon (turrets near player fire faster). Offered natively by `SkillPickUI`.
+- [x] 12. **Boss siege waves** — `feature/boss-siege` (PR #33)
+  - `BossEnemy` reworked as siege-wave anchor with a half-size escort pack (telegraphed); tier rewards unchanged.
+- [x] 13. **HUD & UX pass** — `feature/hud-v1` (PR #34)
+  - Base HP (urgency color), scrap, lives, build-phase timer, wave preview, mini HP bars over damaged structures, WAVE INCOMING flash; designer grid cells ≥60px on portrait Android.
+- [x] 14. **Balance & performance pass** — `feature/v1-balance` (PR #35)
+  - Structure macro costs tuned (turret 10, wall 3 — a starter base ≈ 2–3 boss kills). Pooling audit: turret bullets pooled (shared 200-cap pool), scrap/orbs pooled, **fixed v0 corpse leak** (dead enemies now destroyed instead of accumulating deactivated). On-device Android FPS validation remains manual — this environment has no Android Build Support (same limitation as v0 item 27) and unfocused-editor frame timing is throttle-bound, not load-bound.
 
 ## v1 done when
 
-- [ ] Hub: design a base on the grid with macro-resources, free respec
-- [ ] Run: saved base spawns; siege enemies attack it, hunters chase player; base HP visible
-- [ ] Wave → build phase (spend scrap on upgrades/repairs) → next wave loop works
-- [ ] Leaving base to gather scrap in resource zones is a real, felt tradeoff
-- [ ] Boss siege waves advance tiers 1→2→3; run ends on base destruction with summary
-- [ ] Lives upgrade purchasable in hub; respawn-at-base works
-- [ ] Synergy skills appear in level-up picks
-- [ ] Save persists base layout, hub upgrades, macro-resources across restarts
+- [x] Hub: design a base on the grid with macro-resources, free respec
+  - Verified in play mode: placements spend resources, sell/Clear All refund fully, invalid cells rejected
+- [x] Run: saved base spawns; siege enemies attack it, hunters chase player; base HP visible
+  - Verified: 5-structure layout materialized at exact grid positions; walkers/tanks/boss beeline structures, charger dashes the player; base bar top-center
+- [x] Wave → build phase (spend scrap on upgrades/repairs) → next wave loop works
+  - Verified across multiple loops incl. skip; upgrade (tier scrap cost) and repair (1 scrap / 10 HP, partial) exercised
+- [x] Leaving base to gather scrap in resource zones is a real, felt tradeoff
+  - Nodes live 15–25u out vs 14u enemy spawn ring; while testing gathering away from base, the undefended core was destroyed — the tension is real
+- [x] Boss siege waves advance tiers 1→2→3; run ends on base destruction with summary
+  - Verified: boss + escort telegraph, boss kill → tier 2 (+10 resources); BASE DESTROYED summary flow verified repeatedly
+- [x] Lives upgrade purchasable in hub; respawn-at-base works
+  - Verified: 50/100/150 gating, death → respawn at core with full HP + 2s invuln, second death ends run
+- [x] Synergy skills appear in level-up picks
+  - Pool-driven (12 skills incl. 3 Synergy); effects verified numerically (turret dmg inherit, rally interval, kill-repair)
+- [x] Save persists base layout, hub upgrades, macro-resources across restarts
+  - `save.json` on disk carries `baseLayouts`, `livesPurchased`, `macroResources`; layout reloaded from disk into designer and run
+
+**Status: all 14 features implemented and runtime-verified (PRs #23–#35, stacked in order). Outstanding manual step: on-device Android FPS validation (no Android Build Support in the dev environment).**
