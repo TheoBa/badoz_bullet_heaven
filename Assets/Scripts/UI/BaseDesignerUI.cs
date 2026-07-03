@@ -22,7 +22,12 @@ namespace BulletHeaven.UI
         public static int MaxWallSlots(SaveData data)   => 10 + 5 * data.wallSlotLevel;
 
         [SerializeField] private StructureCatalog catalog;
-        [SerializeField] private string levelId = SaveData.DefaultLevelId;
+
+        // The designer always edits the hub-selected encampment's base.
+        private string levelId =>
+            SaveManager.Instance != null
+                ? SaveManager.Instance.Data.selectedEncampmentId
+                : SaveData.DefaultLevelId;
 
         public static bool IsOpen { get; private set; }
 

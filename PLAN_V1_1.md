@@ -96,8 +96,11 @@ Branch-per-feature per `CLAUDE.md`. Ordered so each phase is playable/testable a
 
 ### Phase 4 — Encampments & bosses (depends on Phase 1's boss-identity ledger; independent of Phase 2/3 details but benefits from the turret roster existing)
 
-- [ ] 11. **2-encampment data model + bestiary generalization** — `feature/encampment-system`
+- [x] 11. **2-encampment data model + bestiary generalization** — `feature/encampment-system`
   - New `EncampmentConfig` ScriptableObject (mirrors `TierConfig`/`WaveConfig` authoring), holding `encampmentId` + tier/enemy-pool references. Generalize `WaveConfig.enemies` (`WaveConfig.cs:16-17`) to merge a shared/common pool with an encampment-specific pool. `TierManager`/`WaveSpawner` take an `encampmentId` parameter instead of assuming one global ladder. `SaveData.DefaultLevelId` stops being the only level; `baseLayouts`/`levelId` keying extends naturally to the second encampment.
+  - *Resolved open question:* each encampment references its own `TierConfig` (both point at the shared ladder for now — item 14 can diverge them). Selection persists in `SaveData.selectedEncampmentId`; `EncampmentCatalog.Current` (Resources-loaded, like `StructureCatalog`) resolves it everywhere — designer, layout spawner, `TierManager` ladder, `WaveSpawner` merged bestiary pool (shared `WaveConfig.enemies` + `encampmentEnemies`).
+  - *Shipped:* `Encampment_Arena1` "Verdant Outpost" / `Encampment_Arena2` "Ashen Frontier" assets + hub selector buttons (top-right).
+  - *Verified in play mode:* selector renders; switching to arena2 flips `EncampmentCatalog.Current` and resolves an empty arena2 layout while arena1 keeps its 18 structures. 21/21 tests, clean compile.
 - [ ] 12. **Idle macro-resource generation per encampment** — `feature/idle-income`
   - Uses `SaveData.EncampmentState` from Phase 1 branch #3. New `IdleIncomeManager` (hub-side, `Assets/Scripts/Meta/IdleIncomeManager.cs`) computes elapsed real-time since `lastIdleCollectionUtcTicks` on hub load, awards macro-resources per the resolved rate curve, resets the timestamp. `WaveSpawner`/`TierManager` update `maxWaveCleared` on the relevant `EncampmentState` as waves clear.
 - [ ] 13. **Hero tree (Path-of-Exile-style dense tree)** — `feature/hero-tree`

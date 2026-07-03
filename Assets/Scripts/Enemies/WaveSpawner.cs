@@ -30,6 +30,7 @@ namespace BulletHeaven.Enemies
 
         private readonly List<EnemyBase>  _aliveEnemies  = new();
         private readonly List<GameObject> _plannedSpawns = new();
+        private readonly List<WaveConfig.EnemyEntry> _mergedPool = new();
         private          bool             _nextIsBossWave;
 
         // Telegraphed composition of the upcoming wave, shown during build phase.
@@ -129,6 +130,8 @@ namespace BulletHeaven.Enemies
 
             if (cfg != null)
             {
+                RefreshMergedPool(cfg);
+
                 // Boss waves bring a half-size escort pack alongside the anchor.
                 int count = cfg.GetEnemyCount(nextWave);
                 if (_nextIsBossWave) count = Mathf.Max(1, count / 2);
@@ -136,7 +139,7 @@ namespace BulletHeaven.Enemies
                 var tally = new Dictionary<GameObject, int>();
                 for (int i = 0; i < count; i++)
                 {
-                    var entry = PickWeightedRandom(cfg);
+                    var entry = PickWeightedRandom(_mergedPool);
                     if (entry?.prefab == null) continue;
                     _plannedSpawns.Add(entry.prefab);
                     tally.TryGetValue(entry.prefab, out int c);
@@ -224,21 +227,33 @@ namespace BulletHeaven.Enemies
             return p != null ? (Vector2)p.transform.position : Vector2.zero;
         }
 
-        private WaveConfig.EnemyEntry PickWeightedRandom(WaveConfig cfg)
+        // Every wave draws from the shared WaveConfig pool merged with the
+        // current encampment's bestiary additions.
+        private void RefreshMergedPool(WaveConfig cfg)
         {
-            if (cfg.enemies == null || cfg.enemies.Length == 0) return null;
+            _mergedPool.Clear();
+            if (cfg.enemies != null) _mergedPool.AddRange(cfg.enemies);
+
+            var encampment = EncampmentCatalog.Current;
+            if (encampment != null && encampment.encampmentEnemies != null)
+                _mergedPool.AddRange(encampment.encampmentEnemies);
+        }
+
+        private WaveConfig.EnemyEntry PickWeightedRandom(List<WaveConfig.EnemyEntry> pool)
+        {
+            if (pool == null || pool.Count == 0) return null;
 
             int total = 0;
-            foreach (var e in cfg.enemies) total += e.weight;
+            foreach (var e in pool) total += e.weight;
 
             int roll = UnityEngine.Random.Range(0, total);
             int cum  = 0;
-            foreach (var e in cfg.enemies)
+            foreach (var e in pool)
             {
                 cum += e.weight;
                 if (roll < cum) return e;
             }
-            return cfg.enemies[0];
+            return pool[0];
         }
 
         // Called by TierManager when boss dies and tier advances

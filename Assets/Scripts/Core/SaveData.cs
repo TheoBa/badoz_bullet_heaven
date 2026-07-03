@@ -43,6 +43,10 @@ namespace BulletHeaven.Core
         // v1.1: per-encampment campaign state (idle income + progression).
         public List<EncampmentState> encampments = new();
 
+        // v1.1: which encampment the hub currently targets — drives the base
+        // designer, layout spawner, and the run's tier/bestiary resolution.
+        public string selectedEncampmentId = DefaultLevelId;
+
         // Base layouts designed in the hub, keyed by level. v1 ships one arena,
         // but the schema supports several.
         public List<BaseLayout> baseLayouts = new();

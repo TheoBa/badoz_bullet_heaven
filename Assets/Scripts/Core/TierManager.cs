@@ -23,6 +23,12 @@ namespace BulletHeaven.Core
         {
             if (Instance != null) { Destroy(gameObject); return; }
             Instance = this;
+
+            // Each encampment can run its own tier ladder; the serialized
+            // config stays as the fallback for solo-scene testing.
+            var encampment = EncampmentCatalog.Current;
+            if (encampment != null && encampment.tierConfig != null)
+                config = encampment.tierConfig;
         }
 
         void OnDestroy()
