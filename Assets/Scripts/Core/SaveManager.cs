@@ -161,6 +161,27 @@ namespace BulletHeaven.Core
             return true;
         }
 
+        // --- Turret property upgrades (global per structure-type research sink) ---
+
+        public const int MaxTurretUpgradeTier = 5; // +10% HP & damage per tier
+
+        public int NextTurretUpgradeCost(BulletHeaven.Structures.StructureConfig cfg) =>
+            cfg.macroCost * 3 * (Data.GetTurretUpgradeTier(cfg.structureId) + 1);
+
+        public bool CanPurchaseTurretUpgrade(BulletHeaven.Structures.StructureConfig cfg) =>
+            cfg != null &&
+            Data.GetTurretUpgradeTier(cfg.structureId) < MaxTurretUpgradeTier &&
+            Data.macroResources >= NextTurretUpgradeCost(cfg);
+
+        public bool PurchaseTurretUpgrade(BulletHeaven.Structures.StructureConfig cfg)
+        {
+            if (!CanPurchaseTurretUpgrade(cfg)) return false;
+            Data.macroResources -= NextTurretUpgradeCost(cfg);
+            Data.SetTurretUpgradeTier(cfg.structureId, Data.GetTurretUpgradeTier(cfg.structureId) + 1);
+            Save();
+            return true;
+        }
+
         public float GetPassiveBonus(PassiveTreeData tree, StatType stat)
         {
             float total = 0f;
