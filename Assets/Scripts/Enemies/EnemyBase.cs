@@ -121,6 +121,7 @@ namespace BulletHeaven.Enemies
         {
             GameManager.Instance?.RunData.AddKill();
             DropManager.Instance?.OnEnemyDied(this);
+            BulletHeaven.Skills.SynergyEffects.NotifyKill(transform.position);
         }
 
         void OnCollisionStay2D(Collision2D col)

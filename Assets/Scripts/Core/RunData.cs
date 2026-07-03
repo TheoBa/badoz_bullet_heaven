@@ -34,6 +34,7 @@ namespace BulletHeaven.Core
             LivesRemaining         = SaveManager.Instance != null ? SaveManager.Instance.Data.livesPurchased : 0;
             RunStartTime           = Time.time;
             _ownedSkills.Clear();
+            SynergyEffects.Reset();
         }
 
         public void IncrementWave()   => CurrentWave++;
