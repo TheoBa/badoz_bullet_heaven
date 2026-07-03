@@ -18,6 +18,7 @@ MonoBehaviour:
   type: 0
   footprint: {x: 1, y: 1}
   macroCost: 40
+  requiresTechId: tech_laser
   prefab: {fileID: 3202097848269824410, guid: 4dfa4c962c414f43aea0c5a72e3e761a, type: 3}
   tiers:
   - maxHP: 90
