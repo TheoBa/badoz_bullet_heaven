@@ -9,6 +9,7 @@ namespace BulletHeaven.UI
     public class HubUI : MonoBehaviour
     {
         [SerializeField] private PassiveTreeData passiveTree;
+        [SerializeField] private BaseDesignerUI  baseDesigner;
 
         private static readonly StatType[] Categories =
         {
@@ -27,6 +28,7 @@ namespace BulletHeaven.UI
         void OnGUI()
         {
             if (SaveManager.Instance == null || passiveTree == null) return;
+            if (BaseDesignerUI.IsOpen) return; // designer takes over the screen
             var save = SaveManager.Instance;
 
             DrawBackground();
@@ -122,6 +124,11 @@ namespace BulletHeaven.UI
 
             _startBtnStyle ??= new GUIStyle(GUI.skin.button);
             _startBtnStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.035f);
+
+            var designerRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.55f, panelW * 0.8f, panelH * 0.15f));
+            if (baseDesigner != null && GUI.Button(designerRect, "Base Designer", _startBtnStyle))
+                baseDesigner.Open();
+
             var startRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.75f, panelW * 0.8f, panelH * 0.15f));
             if (GUI.Button(startRect, "Start Run", _startBtnStyle))
                 GameManager.Instance?.StartRun();
