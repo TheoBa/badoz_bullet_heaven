@@ -15,6 +15,7 @@ namespace BulletHeaven.Core
         public int   CurrentScrap           { get; private set; }
         public int   ScrapEarnedThisRun     { get; private set; }
         public int   EnemiesKilled          { get; private set; }
+        public int   LivesRemaining         { get; private set; }
         public float RunStartTime           { get; private set; }
 
         private readonly List<SkillBase> _ownedSkills = new();
@@ -30,6 +31,7 @@ namespace BulletHeaven.Core
             CurrentScrap           = 0;
             ScrapEarnedThisRun     = 0;
             EnemiesKilled          = 0;
+            LivesRemaining         = SaveManager.Instance != null ? SaveManager.Instance.Data.livesPurchased : 0;
             RunStartTime           = Time.time;
             _ownedSkills.Clear();
         }
@@ -45,6 +47,13 @@ namespace BulletHeaven.Core
         {
             CurrentScrap       += n;
             ScrapEarnedThisRun += n;
+        }
+
+        public bool UseLife()
+        {
+            if (LivesRemaining <= 0) return false;
+            LivesRemaining--;
+            return true;
         }
 
         public bool SpendScrap(int n)

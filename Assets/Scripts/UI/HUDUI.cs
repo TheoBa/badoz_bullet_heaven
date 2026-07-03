@@ -79,6 +79,13 @@ namespace BulletHeaven.UI
             _hpStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
             _hpStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.02f);
             GUI.Label(bgRect, $"HP {Mathf.CeilToInt(_player.CurrentHP)}/{Mathf.CeilToInt(_player.MaxHP)}", _hpStyle);
+
+            int lives = GameManager.Instance != null ? GameManager.Instance.RunData.LivesRemaining : 0;
+            if (lives > 0)
+            {
+                var livesRect = new Rect(bgRect.x, bgRect.y + bgRect.height + 4f, bgRect.width, bgRect.height * 0.8f);
+                GUI.Label(livesRect, $"Lives: {lives}", _hpStyle);
+            }
         }
 
         private void DrawBaseHPBar()
