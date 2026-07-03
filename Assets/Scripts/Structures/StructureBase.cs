@@ -27,8 +27,17 @@ namespace BulletHeaven.Structures
             if (config != null) CurrentHP = MaxHP;
         }
 
-        protected virtual void OnEnable()  => StructureRegistry.Register(this);
-        protected virtual void OnDisable() => StructureRegistry.Unregister(this);
+        protected virtual void OnEnable()
+        {
+            StructureRegistry.Register(this);
+            if (config != null && config.type == StructureType.Wall) WallBonds.MarkDirty();
+        }
+
+        protected virtual void OnDisable()
+        {
+            StructureRegistry.Unregister(this);
+            if (config != null && config.type == StructureType.Wall) WallBonds.MarkDirty();
+        }
 
         // For runtime-spawned structures (designer layout instantiation, build phase).
         public void Init(StructureConfig cfg, int tierIndex = 0)
@@ -39,6 +48,28 @@ namespace BulletHeaven.Structures
         }
 
         public bool TakeDamage(float amount)
+        {
+            if (IsDestroyed) return false;
+
+            // Bonded walls share the hit: damage splits evenly across the group.
+            if (config != null && config.type == StructureType.Wall)
+            {
+                var group = WallBonds.GroupOf(this);
+                if (group != null && group.Count > 1)
+                {
+                    bool  anyDied = false;
+                    float share   = amount / group.Count;
+                    foreach (var wall in group.ToArray()) // deaths mutate the group
+                        if (wall != null && !wall.IsDestroyed)
+                            anyDied |= wall.ApplyDamageLocal(share);
+                    return anyDied;
+                }
+            }
+
+            return ApplyDamageLocal(amount);
+        }
+
+        private bool ApplyDamageLocal(float amount)
         {
             if (IsDestroyed) return false;
 

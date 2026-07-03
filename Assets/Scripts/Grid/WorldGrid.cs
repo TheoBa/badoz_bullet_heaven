@@ -79,6 +79,36 @@ namespace BulletHeaven.Grid
             return id;
         }
 
+        // Distinct placements occupying any 4-neighbor cell of the given footprint
+        // (the footprint's own cells never count). Basis for wall bonding.
+        public HashSet<int> GetAdjacentPlacements(Vector2Int anchor, Vector2Int footprint)
+        {
+            var result = new HashSet<int>();
+            for (int x = 0; x < footprint.x; x++)
+                for (int y = 0; y < footprint.y; y++)
+                {
+                    var cell = new Vector2Int(anchor.x + x, anchor.y + y);
+                    AddOccupantIfForeign(result, new Vector2Int(cell.x + 1, cell.y), anchor, footprint);
+                    AddOccupantIfForeign(result, new Vector2Int(cell.x - 1, cell.y), anchor, footprint);
+                    AddOccupantIfForeign(result, new Vector2Int(cell.x, cell.y + 1), anchor, footprint);
+                    AddOccupantIfForeign(result, new Vector2Int(cell.x, cell.y - 1), anchor, footprint);
+                }
+            return result;
+        }
+
+        public HashSet<int> GetAdjacentPlacements(int placementId) =>
+            _placements.TryGetValue(placementId, out var p)
+                ? GetAdjacentPlacements(p.Anchor, p.Footprint)
+                : new HashSet<int>();
+
+        private void AddOccupantIfForeign(HashSet<int> result, Vector2Int cell, Vector2Int anchor, Vector2Int footprint)
+        {
+            // Cells inside the footprint belong to the querying placement itself.
+            if (cell.x >= anchor.x && cell.x < anchor.x + footprint.x &&
+                cell.y >= anchor.y && cell.y < anchor.y + footprint.y) return;
+            if (_occupancy.TryGetValue(cell, out int id)) result.Add(id);
+        }
+
         public bool Remove(int placementId)
         {
             if (!_placements.TryGetValue(placementId, out var p)) return false;

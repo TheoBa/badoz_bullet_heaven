@@ -172,5 +172,52 @@ namespace BulletHeaven.Grid.Tests
             Assert.AreEqual(anchor, p.Anchor);
             Assert.AreEqual(size, p.Footprint);
         }
+
+        // --- Adjacency (wall bonding) ---
+
+        [Test]
+        public void GetAdjacentPlacements_FindsOrthogonalNeighbors()
+        {
+            var grid = new WorldGrid(1f);
+            int center = grid.Place(new Vector2Int(0, 0), Vector2Int.one);
+            int right  = grid.Place(new Vector2Int(1, 0), Vector2Int.one);
+            int above  = grid.Place(new Vector2Int(0, 1), Vector2Int.one);
+
+            var adjacent = grid.GetAdjacentPlacements(center);
+            CollectionAssert.AreEquivalent(new[] { right, above }, adjacent);
+        }
+
+        [Test]
+        public void GetAdjacentPlacements_IgnoresDiagonalsAndDistant()
+        {
+            var grid = new WorldGrid(1f);
+            int center = grid.Place(new Vector2Int(0, 0), Vector2Int.one);
+            grid.Place(new Vector2Int(1, 1), Vector2Int.one);  // diagonal
+            grid.Place(new Vector2Int(3, 0), Vector2Int.one);  // distant
+
+            Assert.IsEmpty(grid.GetAdjacentPlacements(center));
+        }
+
+        [Test]
+        public void GetAdjacentPlacements_MultiCellFootprintTouchesAlongEdge()
+        {
+            var grid = new WorldGrid(1f);
+            int wide = grid.Place(new Vector2Int(0, 0), new Vector2Int(3, 1));
+            int atEnd = grid.Place(new Vector2Int(3, 0), Vector2Int.one);
+            int onTop = grid.Place(new Vector2Int(2, 1), Vector2Int.one);
+
+            var adjacent = grid.GetAdjacentPlacements(wide);
+            CollectionAssert.AreEquivalent(new[] { atEnd, onTop }, adjacent);
+
+            // Symmetric from the 1x1 side, and never contains the querying id.
+            CollectionAssert.AreEquivalent(new[] { wide }, grid.GetAdjacentPlacements(atEnd));
+        }
+
+        [Test]
+        public void GetAdjacentPlacements_UnknownIdReturnsEmpty()
+        {
+            var grid = new WorldGrid(1f);
+            Assert.IsEmpty(grid.GetAdjacentPlacements(1234));
+        }
     }
 }
