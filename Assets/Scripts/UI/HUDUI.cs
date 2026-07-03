@@ -10,10 +10,12 @@ namespace BulletHeaven.UI
     public class HUDUI : MonoBehaviour
     {
         private const float BossFlashDuration = 2f;
+        private const float WaveFlashDuration = 1.5f;
 
         private PlayerStatsRuntime _player;
         private WaveSpawner        _waveSpawner;
         private float              _bossFlashRemaining;
+        private float              _waveFlashRemaining;
 
         // Cached GUIStyles -- OnGUI runs every frame, so allocating these inline would GC every frame.
         private GUIStyle _hpStyle;
@@ -22,6 +24,7 @@ namespace BulletHeaven.UI
         private GUIStyle _badgeStyle;
         private GUIStyle _resourceStyle;
         private GUIStyle _bossFlashStyle;
+        private GUIStyle _buildPhaseStyle;
 
         void Start()
         {
@@ -29,21 +32,32 @@ namespace BulletHeaven.UI
             if (playerGO != null) _player = playerGO.GetComponent<PlayerStatsRuntime>();
 
             _waveSpawner = FindAnyObjectByType<WaveSpawner>();
-            if (_waveSpawner != null) _waveSpawner.OnBossWaveStarted += HandleBossWaveStarted;
+            if (_waveSpawner != null)
+            {
+                _waveSpawner.OnBossWaveStarted   += HandleBossWaveStarted;
+                _waveSpawner.OnBuildPhaseEnded   += HandleBuildPhaseEnded;
+            }
         }
 
         void OnDestroy()
         {
-            if (_waveSpawner != null) _waveSpawner.OnBossWaveStarted -= HandleBossWaveStarted;
+            if (_waveSpawner != null)
+            {
+                _waveSpawner.OnBossWaveStarted   -= HandleBossWaveStarted;
+                _waveSpawner.OnBuildPhaseEnded   -= HandleBuildPhaseEnded;
+            }
         }
 
         void Update()
         {
             if (_bossFlashRemaining > 0f)
                 _bossFlashRemaining -= Time.deltaTime;
+            if (_waveFlashRemaining > 0f)
+                _waveFlashRemaining -= Time.deltaTime;
         }
 
-        private void HandleBossWaveStarted() => _bossFlashRemaining = BossFlashDuration;
+        private void HandleBossWaveStarted()  => _bossFlashRemaining = BossFlashDuration;
+        private void HandleBuildPhaseEnded()  => _waveFlashRemaining = WaveFlashDuration;
 
         void OnGUI()
         {
@@ -55,6 +69,8 @@ namespace BulletHeaven.UI
             DrawXPBar();
             DrawWaveTierBadge(gm);
             DrawResourceCounter(gm);
+            if (_waveSpawner != null && _waveSpawner.InBuildPhase) DrawBuildPhaseBanner();
+            else if (_waveFlashRemaining > 0f) DrawWaveIncomingFlash();
             if (_bossFlashRemaining > 0f) DrawBossFlash();
         }
 
@@ -77,6 +93,13 @@ namespace BulletHeaven.UI
             _hpStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
             _hpStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.02f);
             GUI.Label(bgRect, $"HP {Mathf.CeilToInt(_player.CurrentHP)}/{Mathf.CeilToInt(_player.MaxHP)}", _hpStyle);
+
+            int lives = GameManager.Instance != null ? GameManager.Instance.RunData.LivesRemaining : 0;
+            if (lives > 0)
+            {
+                var livesRect = new Rect(bgRect.x, bgRect.y + bgRect.height + 4f, bgRect.width, bgRect.height * 0.8f);
+                GUI.Label(livesRect, $"Lives: {lives}", _hpStyle);
+            }
         }
 
         private void DrawBaseHPBar()
@@ -92,7 +115,8 @@ namespace BulletHeaven.UI
 
             GUI.color = new Color(0.15f, 0.15f, 0.15f, 0.85f);
             GUI.DrawTexture(bgRect, Texture2D.whiteTexture);
-            GUI.color = new Color(0.2f, 0.7f, 0.9f, 1f);
+            // healthy cyan → danger red as the core drops below 50%
+            GUI.color = Color.Lerp(new Color(0.9f, 0.2f, 0.15f, 1f), new Color(0.2f, 0.7f, 0.9f, 1f), Mathf.InverseLerp(0f, 0.5f, pct));
             GUI.DrawTexture(new Rect(bgRect.x, bgRect.y, bgRect.width * pct, bgRect.height), Texture2D.whiteTexture);
             GUI.color = Color.white;
 
@@ -142,6 +166,36 @@ namespace BulletHeaven.UI
             GUI.Label(scrapRect, $"Scrap: {gm.RunData.CurrentScrap}", _resourceStyle);
             var rect = new Rect(Screen.width - Screen.width * 0.27f - MobileUI.SafeRight, Screen.height * 0.9f - MobileUI.SafeBottom, Screen.width * 0.25f, Screen.height * 0.05f);
             GUI.Label(rect, $"Resources: {gm.RunData.ResourcesEarnedThisRun}", _resourceStyle);
+        }
+
+        private void DrawBuildPhaseBanner()
+        {
+            _buildPhaseStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = new Color(0.6f, 0.9f, 1f) } };
+            _buildPhaseStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.026f);
+
+            string preview = "";
+            var wp = _waveSpawner.NextWavePreview;
+            if (wp != null && wp.entries.Count > 0)
+            {
+                var parts = new System.Text.StringBuilder();
+                for (int i = 0; i < wp.entries.Count; i++)
+                {
+                    if (i > 0) parts.Append(", ");
+                    parts.Append(wp.entries[i].count).Append("x ").Append(wp.entries[i].enemyName.Replace("Enemy", ""));
+                }
+                preview = $"\nNext wave {wp.waveNumber}: {parts}";
+            }
+
+            GUI.Label(new Rect(0, Screen.height * 0.1f + MobileUI.SafeTop, Screen.width, Screen.height * 0.1f),
+                      $"BUILD PHASE  {Mathf.CeilToInt(_waveSpawner.BuildPhaseRemaining)}s{preview}", _buildPhaseStyle);
+        }
+
+        private void DrawWaveIncomingFlash()
+        {
+            _buildPhaseStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = new Color(0.6f, 0.9f, 1f) } };
+            _buildPhaseStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.035f);
+            GUI.Label(new Rect(0, Screen.height * 0.1f + MobileUI.SafeTop, Screen.width, Screen.height * 0.08f),
+                      "WAVE INCOMING!", _buildPhaseStyle);
         }
 
         private void DrawBossFlash()

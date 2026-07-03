@@ -17,7 +17,7 @@ MonoBehaviour:
   description: Auto-fires at the nearest enemy in range.
   type: 0
   footprint: {x: 1, y: 1}
-  macroCost: 15
+  macroCost: 10
   prefab: {fileID: 3202097848269824410, guid: 499c81d99171f4e4c9ca3805efbb3eaa, type: 3}
   tiers:
   - maxHP: 80

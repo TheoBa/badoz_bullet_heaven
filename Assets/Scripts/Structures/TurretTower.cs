@@ -1,5 +1,6 @@
 using UnityEngine;
 using BulletHeaven.Core;
+using BulletHeaven.Skills;
 using BulletHeaven.Weapons;
 
 namespace BulletHeaven.Structures
@@ -35,7 +36,7 @@ namespace BulletHeaven.Structures
 
             var tier = config.GetTier(TierIndex);
             _fireTimer += Time.deltaTime;
-            if (_fireTimer < tier.fireInterval) return;
+            if (_fireTimer < SynergyEffects.GetTurretInterval(tier.fireInterval, transform.position)) return;
 
             var target = FindNearestEnemy(tier.range);
             if (target == null) return;
@@ -51,7 +52,7 @@ namespace BulletHeaven.Structures
             go.transform.position = transform.position;
             go.transform.rotation = Quaternion.identity;
             go.GetComponent<Bullet>().Init(
-                _sharedBulletPool, dir, tier.bulletSpeed, tier.damage,
+                _sharedBulletPool, dir, tier.bulletSpeed, SynergyEffects.GetTurretDamage(tier.damage),
                 maxRange: tier.range + 2f);
         }
 

@@ -17,7 +17,7 @@ MonoBehaviour:
   description: Cheap blocker that soaks siege damage.
   type: 1
   footprint: {x: 1, y: 1}
-  macroCost: 5
+  macroCost: 3
   prefab: {fileID: 8679658987326006473, guid: 409c88a72fdeb459b986729195549156, type: 3}
   tiers:
   - maxHP: 150

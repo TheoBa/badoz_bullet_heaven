@@ -4,6 +4,8 @@ using BulletHeaven.Player;
 
 namespace BulletHeaven.Enemies
 {
+    // v1: the boss anchors a siege wave — it marches on the base with an escort
+    // pack and grinds structures down on contact like other siege units.
     public class BossEnemy : EnemyBase
     {
         [Header("Shockwave Attack")]
@@ -12,6 +14,12 @@ namespace BulletHeaven.Enemies
         [SerializeField] private float shockwaveDamage   = 25f;
 
         private float _shockwaveTimer;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            aggroMode = EnemyAggroMode.Siege;
+        }
 
         protected override void Start()
         {
