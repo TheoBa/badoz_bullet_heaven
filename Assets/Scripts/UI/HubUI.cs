@@ -12,6 +12,8 @@ namespace BulletHeaven.UI
         [SerializeField] private PassiveTreeData passiveTree;
         [SerializeField] private BaseDesignerUI  baseDesigner;
 
+        private HeroTreeUI _heroTreeUI; // found lazily in the Hub scene
+
         private static readonly StatType[] Categories =
         {
             StatType.MaxHP, StatType.Speed, StatType.DamageMultiplier,
@@ -29,7 +31,7 @@ namespace BulletHeaven.UI
         void OnGUI()
         {
             if (SaveManager.Instance == null || passiveTree == null) return;
-            if (BaseDesignerUI.IsOpen) return; // designer takes over the screen
+            if (BaseDesignerUI.IsOpen || HeroTreeUI.IsOpen) return; // full-screen panels take over
             var save = SaveManager.Instance;
 
             DrawBackground();
@@ -170,13 +172,20 @@ namespace BulletHeaven.UI
             DrawBaseUpgradeRow(save, panelX, panelY + panelH * 0.51f, panelW, panelH * 0.10f);
 
             _startBtnStyle ??= new GUIStyle(GUI.skin.button);
-            _startBtnStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.035f);
+            _startBtnStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.03f);
 
-            var designerRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.64f, panelW * 0.8f, panelH * 0.13f));
+            var designerRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.62f, panelW * 0.8f, panelH * 0.10f));
             if (baseDesigner != null && GUI.Button(designerRect, "Base Designer", _startBtnStyle))
                 baseDesigner.Open();
 
-            var startRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.80f, panelW * 0.8f, panelH * 0.13f));
+            var heroRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.735f, panelW * 0.8f, panelH * 0.10f));
+            if (GUI.Button(heroRect, $"Hero Tree ({save.Data.heroPoints} pts)", _startBtnStyle))
+            {
+                _heroTreeUI ??= FindAnyObjectByType<HeroTreeUI>();
+                _heroTreeUI?.Open();
+            }
+
+            var startRect = MobileUI.EnsureMinSize(new Rect(panelX + panelW * 0.1f, panelY + panelH * 0.85f, panelW * 0.8f, panelH * 0.11f));
             if (GUI.Button(startRect, "Start Run", _startBtnStyle))
                 GameManager.Instance?.StartRun();
         }

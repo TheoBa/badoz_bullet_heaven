@@ -117,6 +117,49 @@ namespace BulletHeaven.Core
             return true;
         }
 
+        // --- Hero tree (spent with heroPoints from boss first-kills) ---
+
+        public bool IsHeroNodeOwned(string nodeId) =>
+            Data.heroTreeAllocations.Exists(a => a.nodeId == nodeId);
+
+        public bool CanPurchaseHeroNode(HeroTreeData tree, string nodeId)
+        {
+            var node = tree.FindNode(nodeId);
+            if (node == null || IsHeroNodeOwned(nodeId)) return false;
+            if (Data.heroPoints < node.costHeroPoints) return false;
+
+            // Explicit graph: owning ANY listed prerequisite unlocks the node.
+            if (node.prerequisiteNodeIds != null && node.prerequisiteNodeIds.Length > 0)
+            {
+                foreach (var prereq in node.prerequisiteNodeIds)
+                    if (IsHeroNodeOwned(prereq)) return true;
+                return false;
+            }
+            return true;
+        }
+
+        public bool PurchaseHeroNode(HeroTreeData tree, string nodeId)
+        {
+            if (!CanPurchaseHeroNode(tree, nodeId)) return false;
+            var node = tree.FindNode(nodeId);
+
+            Data.heroPoints -= node.costHeroPoints;
+            Data.heroTreeAllocations.Add(new SaveData.PassiveAllocation { nodeId = nodeId, points = 1 });
+            Save();
+            return true;
+        }
+
+        public float GetHeroBonus(HeroTreeData tree, StatType stat)
+        {
+            float total = 0f;
+            foreach (var alloc in Data.heroTreeAllocations)
+            {
+                var node = tree.FindNode(alloc.nodeId);
+                if (node != null && node.stat == stat) total += node.statDelta;
+            }
+            return total;
+        }
+
         // --- Base capacity upgrades (v1.1 hub sinks) ---
 
         public const int MaxGridExtentLevel = 6; // extent 4 → 10 (up to 21x21 cells)
