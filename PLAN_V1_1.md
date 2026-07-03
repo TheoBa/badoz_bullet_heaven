@@ -56,8 +56,9 @@ Branch-per-feature per `CLAUDE.md`. Ordered so each phase is playable/testable a
 - [x] 2. **Boss identity + first-kill hero points ledger** — `feature/boss-identity`
   - Add `bossId : string` to `BossEnemy.cs`. Add `List<string> defeatedBossIds` and `int heroPoints` to `SaveData.cs`. `BossEnemy`'s death path checks first-kill before granting `heroPoints`, then proceeds into `TierManager.OnBossDefeated()` (`TierManager.cs:39-52`) unchanged. No hero-tree UI yet — just the ledger, testable via save-file inspection.
   - *Verified:* `bossId` defaults to `boss_shockwave` (existing prefab picks it up via field-initializer default), `GrantFirstKillHeroPoints()` runs before `OnBossDefeated()`; ledger semantics (grant once, no-op on repeat, JsonUtility round-trip incl. `heroPoints`) exercised via `script-execute`; no compile errors, 17/17 edit-mode tests pass.
-- [ ] 3. **SaveData schema extensions for v1.1** — `feature/save-schema-v1-1`
+- [x] 3. **SaveData schema extensions for v1.1** — `feature/save-schema-v1-1`
   - One consolidated branch for the rest of the new persisted fields (avoids 5 branches each doing schema surgery on `SaveData.cs`): `heroTreeAllocations` (reuse the nested-class pattern at `SaveData.cs:24-29`), `unlockedTechIds : List<string>`, `gridExtentLevel`/`turretSlotLevel`/`wallSlotLevel` (int), `ownedTurrets : List<OwnedTurret>` (new nested class: `structureId`, `count`), `turretUpgradeTiers : List<TurretUpgradeTier>` (new nested class: `structureId`, `tierLevel`), extend `BaseLayout` (`SaveData.cs:31-36`) with `loadoutSlot : int`, add `List<EncampmentState>` (new nested class: `encampmentId`, `maxWaveCleared`, `lastIdleCollectionUtcTicks`).
+  - *Verified:* all new fields + accessor helpers (`GetOwnedCount`/`AddOwned` clamped at 0, `Get/SetTurretUpgradeTier`, `GetOrCreateEncampment`) round-trip through JsonUtility incl. `long` idle ticks, exercised via `script-execute`; no compile errors, 17/17 edit-mode tests pass.
 
 ### Phase 2 — Base designer overhaul (depends on Phase 1)
 
