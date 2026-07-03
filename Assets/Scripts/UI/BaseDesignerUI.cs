@@ -88,16 +88,17 @@ namespace BulletHeaven.UI
 
             float x = Screen.width * 0.03f;
             float w = Screen.width * 0.18f;
-            float h = Screen.height * 0.1f;
+            float h = Screen.height * 0.09f;
 
             for (int i = 0; i < catalog.structures.Length; i++)
             {
                 var cfg = catalog.structures[i];
-                var rect = MobileUI.EnsureMinSize(new Rect(x, Screen.height * (0.18f + i * 0.13f), w, h));
+                var rect = MobileUI.EnsureMinSize(new Rect(x, Screen.height * (0.16f + i * 0.105f), w, h));
 
                 bool selected = _selectedPaletteIndex == i;
                 GUI.backgroundColor = selected ? new Color(0.4f, 0.9f, 0.5f) : Color.white;
-                if (GUI.Button(rect, $"{cfg.displayName}\ncost {cfg.macroCost}", _paletteStyle))
+                string size = cfg.footprint == Vector2Int.one ? "" : $"  [{cfg.footprint.x}x{cfg.footprint.y}]";
+                if (GUI.Button(rect, $"{cfg.displayName}{size}\ncost {cfg.macroCost}", _paletteStyle))
                     _selectedPaletteIndex = i;
                 GUI.backgroundColor = Color.white;
             }
@@ -138,11 +139,21 @@ namespace BulletHeaven.UI
                     var placed = FindPlacedAt(cell);
                     if (placed != null)
                     {
+                        // Multi-cell structures draw one button spanning the whole
+                        // footprint, anchored at (p.x, p.y); other covered cells skip.
+                        if (cell.x != placed.x || cell.y != placed.y) continue;
+
                         var cfg = catalog.FindById(placed.structureId);
+                        var fp  = cfg != null ? cfg.footprint : Vector2Int.one;
+                        var placedRect = new Rect(
+                            originX + (placed.x + GridExtent) * cellPx,
+                            originY + (GridExtent - (placed.y + fp.y - 1)) * cellPx,
+                            fp.x * cellPx - 2f, fp.y * cellPx - 2f);
+
                         GUI.backgroundColor = cfg != null && cfg.type == StructureType.Turret
                             ? new Color(0.35f, 0.8f, 0.4f)
                             : new Color(0.6f, 0.6f, 0.65f);
-                        if (GUI.Button(rect, cfg != null ? cfg.displayName.Substring(0, 1) : "?", _cellStyle))
+                        if (GUI.Button(placedRect, cfg != null ? cfg.displayName.Substring(0, 1) : "?", _cellStyle))
                             Sell(save, placed);
                         GUI.backgroundColor = Color.white;
                     }
@@ -188,6 +199,9 @@ namespace BulletHeaven.UI
             var cfg = catalog.structures[_selectedPaletteIndex];
             if (cfg == null) return;
             if (save.Data.macroResources < cfg.macroCost) return;
+            // Footprint must stay inside the designer grid (anchor is bottom-left).
+            if (cell.x + cfg.footprint.x - 1 > GridExtent ||
+                cell.y + cfg.footprint.y - 1 > GridExtent) return;
             if (!_grid.CanPlace(cell, cfg.footprint)) return;
 
             _grid.Place(cell, cfg.footprint);

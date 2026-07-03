@@ -18,6 +18,13 @@ namespace BulletHeaven.Structures
                 return null;
             }
             structure.Init(config, tierIndex);
+
+            // Multi-cell structures stretch their visual/collider to cover the footprint.
+            if (config.footprint != Vector2Int.one)
+                go.transform.localScale = Vector3.Scale(
+                    go.transform.localScale,
+                    new Vector3(config.footprint.x, config.footprint.y, 1f));
+
             return structure;
         }
     }

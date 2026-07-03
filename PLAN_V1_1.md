@@ -50,8 +50,9 @@ Branch-per-feature per `CLAUDE.md`. Ordered so each phase is playable/testable a
 
 ### Phase 1 — Data-model foundations (low risk, no new gameplay systems)
 
-- [ ] 1. **Multi-cell structure footprints (rectangular)** — `feature/multi-cell-footprints`
+- [x] 1. **Multi-cell structure footprints (rectangular)** — `feature/multi-cell-footprints`
   - Author non-1x1 `StructureConfig` assets (2x1, 2x2, 3x1). `BaseDesignerUI.DrawGrid()` (`BaseDesignerUI.cs:106-156`) currently draws one button per single cell assuming 1x1 — rework to draw one button spanning the full footprint rect per placement (using `WorldGrid`'s existing anchor+footprint data). `TryPlace`/`FindPlacedAt` (`BaseDesignerUI.cs:173-197`) already iterate footprint cells correctly; the gap is purely rendering. `BaseLayoutSpawner.cs:30-39` needs no change.
+  - *Verified:* 3 new configs (Twin Turret 2x1, Heavy Turret 2x2, Bastion Battery 3x1) load through `StructureCatalog` with correct footprints/prefabs (checked via `script-execute`); designer draws one footprint-spanning button per placement, `TryPlace` rejects footprints crossing the grid edge, `StructureFactory` stretches visuals/colliders to the footprint; 17/17 edit-mode tests pass, no compile errors.
 - [ ] 2. **Boss identity + first-kill hero points ledger** — `feature/boss-identity`
   - Add `bossId : string` to `BossEnemy.cs`. Add `List<string> defeatedBossIds` and `int heroPoints` to `SaveData.cs`. `BossEnemy`'s death path checks first-kill before granting `heroPoints`, then proceeds into `TierManager.OnBossDefeated()` (`TierManager.cs:39-52`) unchanged. No hero-tree UI yet — just the ledger, testable via save-file inspection.
 - [ ] 3. **SaveData schema extensions for v1.1** — `feature/save-schema-v1-1`

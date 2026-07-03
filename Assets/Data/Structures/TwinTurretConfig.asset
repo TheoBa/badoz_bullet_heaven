@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7adf125cd6914e28860b9d0fd44826c, type: 3}
+  m_Name: TwinTurretConfig
+  m_EditorClassIdentifier: Assembly-CSharp::BulletHeaven.Structures.StructureConfig
+  structureId: turret_twin
+  displayName: Twin Turret
+  description: Wide dual-barrel turret with a rapid fire rate. Occupies 2x1 cells.
+  type: 0
+  footprint: {x: 2, y: 1}
+  macroCost: 22
+  prefab: {fileID: 3202097848269824410, guid: 499c81d99171f4e4c9ca3805efbb3eaa, type: 3}
+  tiers:
+  - maxHP: 100
+    upgradeScrapCost: 0
+    damage: 7
+    fireInterval: 0.45
+    range: 6
+    bulletSpeed: 10
+  - maxHP: 150
+    upgradeScrapCost: 20
+    damage: 11
+    fireInterval: 0.4
+    range: 6.5
+    bulletSpeed: 11
+  - maxHP: 210
+    upgradeScrapCost: 40
+    damage: 16
+    fireInterval: 0.32
+    range: 7
+    bulletSpeed: 12
