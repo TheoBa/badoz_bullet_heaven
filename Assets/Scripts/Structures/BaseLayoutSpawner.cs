@@ -17,7 +17,9 @@ namespace BulletHeaven.Structures
             if (catalog == null) catalog = Resources.Load<StructureCatalog>("StructureCatalog");
             if (catalog == null || SaveManager.Instance == null) return;
 
-            var layout = SaveManager.Instance.Data.GetOrCreateLayout(levelId);
+            var data   = SaveManager.Instance.Data;
+            int slot   = data.GetOrCreateEncampment(levelId).activeLoadoutSlot;
+            var layout = data.GetOrCreateLayout(levelId, slot);
             if (layout.structures.Count == 0) return;
 
             Vector2 corePos = BaseCore.Instance != null
