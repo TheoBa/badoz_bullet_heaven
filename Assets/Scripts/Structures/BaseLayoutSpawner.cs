@@ -39,6 +39,8 @@ namespace BulletHeaven.Structures
                 var s      = StructureFactory.Spawn(cfg, pos, tierIndex: 0, parent: transform);
                 if (s != null) s.GridAnchor = anchor;
             }
+
+            WallBonds.Rebuild(); // bond adjacent walls + spawn connector visuals
         }
     }
 }

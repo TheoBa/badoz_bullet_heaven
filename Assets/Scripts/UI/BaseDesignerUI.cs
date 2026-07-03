@@ -242,9 +242,12 @@ namespace BulletHeaven.UI
                             originY + (GridExtent - (placed.y + fp.y - 1)) * cellPx,
                             fp.x * cellPx - 2f, fp.y * cellPx - 2f);
 
-                        GUI.backgroundColor = cfg != null && cfg.type == StructureType.Turret
-                            ? new Color(0.35f, 0.8f, 0.4f)
-                            : new Color(0.6f, 0.6f, 0.65f);
+                        if (cfg != null && cfg.type == StructureType.Turret)
+                            GUI.backgroundColor = new Color(0.35f, 0.8f, 0.4f);
+                        else if (IsBondedWall(cell))
+                            GUI.backgroundColor = new Color(0.45f, 0.55f, 0.85f); // bonded walls read as one unit
+                        else
+                            GUI.backgroundColor = new Color(0.6f, 0.6f, 0.65f);
                         if (GUI.Button(placedRect, cfg != null ? cfg.displayName.Substring(0, 1) : "?", _cellStyle))
                             ReturnToInventory(save, placed);
                         GUI.backgroundColor = Color.white;
@@ -271,6 +274,20 @@ namespace BulletHeaven.UI
                                                            Screen.width * 0.18f, Screen.height * 0.08f));
             if (GUI.Button(backRect, "Back", _paletteStyle))
                 Close();
+        }
+
+        // A wall bonds when any 4-neighbor cell holds another wall.
+        private bool IsBondedWall(Vector2Int cell)
+        {
+            Vector2Int[] dirs = { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
+            foreach (var dir in dirs)
+            {
+                var neighbor = FindPlacedAt(cell + dir);
+                if (neighbor == null) continue;
+                var nCfg = catalog.FindById(neighbor.structureId);
+                if (nCfg != null && nCfg.type == StructureType.Wall) return true;
+            }
+            return false;
         }
 
         private SaveData.PlacedStructure FindPlacedAt(Vector2Int cell)
