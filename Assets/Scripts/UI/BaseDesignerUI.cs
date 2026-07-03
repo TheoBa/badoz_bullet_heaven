@@ -137,17 +137,18 @@ namespace BulletHeaven.UI
         }
 
         // Three concurrent loadouts per level; the active one is what runs spawn.
+        // Lives in the bottom bar next to the footer buttons.
         private void DrawLoadoutSwitcher(SaveManager save)
         {
             _paletteStyle ??= new GUIStyle(GUI.skin.button) { wordWrap = true };
 
             float w = Screen.width * 0.055f;
-            float h = Screen.height * 0.05f;
-            float y = Screen.height * 0.69f;
+            float h = Screen.height * 0.06f;
+            float y = Screen.height * 0.91f;
 
             for (int slot = 0; slot < SaveData.LoadoutSlots; slot++)
             {
-                var rect = MobileUI.EnsureMinSize(new Rect(Screen.width * (0.03f + slot * 0.065f), y, w, h));
+                var rect = MobileUI.EnsureMinSize(new Rect(Screen.width * (0.35f + slot * 0.065f), y, w, h));
                 bool active = ActiveSlot == slot;
                 GUI.backgroundColor = active ? new Color(0.4f, 0.9f, 0.5f) : Color.white;
                 if (GUI.Button(rect, $"L{slot + 1}", _paletteStyle) && !active)
@@ -165,18 +166,19 @@ namespace BulletHeaven.UI
             _paletteStyle ??= new GUIStyle(GUI.skin.button) { wordWrap = true };
             _paletteStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.022f);
 
+            // Compact single-line rows — the roster is 12 types deep now.
             float x = Screen.width * 0.03f;
-            float w = Screen.width * 0.14f;
-            float h = Screen.height * 0.09f;
+            float w = Screen.width * 0.15f;
+            float h = Screen.height * 0.055f;
 
-            float sideW = Screen.width * 0.065f;
-            float gap   = Screen.width * 0.008f;
+            float sideW = Screen.width * 0.062f;
+            float gap   = Screen.width * 0.006f;
 
             for (int i = 0; i < catalog.structures.Length; i++)
             {
                 var cfg = catalog.structures[i];
-                float rowY = Screen.height * (0.16f + i * 0.105f);
-                var rect = MobileUI.EnsureMinSize(new Rect(x, rowY, w, h));
+                float rowY = Screen.height * (0.15f + i * 0.062f);
+                var rect = new Rect(x, rowY, w, h);
 
                 int owned     = save.Data.GetOwnedCount(cfg.structureId);
                 int available = AvailableCount(save, cfg);
@@ -186,21 +188,21 @@ namespace BulletHeaven.UI
                 GUI.backgroundColor = selected ? new Color(0.4f, 0.9f, 0.5f) : Color.white;
                 string size = cfg.footprint == Vector2Int.one ? "" : $" [{cfg.footprint.x}x{cfg.footprint.y}]";
                 string lvl  = upTier > 0 ? $" +{upTier * 10}%" : "";
-                if (GUI.Button(rect, $"{cfg.displayName}{size}{lvl}\nstock {available}/{owned}", _paletteStyle))
+                if (GUI.Button(rect, $"{cfg.displayName}{size}{lvl}  {available}/{owned}", _paletteStyle))
                     _selectedPaletteIndex = i;
                 GUI.backgroundColor = Color.white;
 
                 int cost = ScaledCost(cfg.macroCost, owned);
-                var buyRect = MobileUI.EnsureMinSize(new Rect(x + w + gap, rowY, sideW, h));
+                var buyRect = new Rect(x + w + gap, rowY, sideW, h);
                 GUI.enabled = save.Data.macroResources >= cost;
-                if (GUI.Button(buyRect, $"Buy\n{cost}", _paletteStyle))
+                if (GUI.Button(buyRect, $"Buy {cost}", _paletteStyle))
                     BuyTurret(save, cfg);
 
                 // Global per-type research: +10% HP & damage per level, all instances.
-                var upRect = MobileUI.EnsureMinSize(new Rect(x + w + gap * 2f + sideW, rowY, sideW, h));
+                var upRect = new Rect(x + w + gap * 2f + sideW, rowY, sideW, h);
                 bool maxed = upTier >= SaveManager.MaxTurretUpgradeTier;
                 GUI.enabled = save.CanPurchaseTurretUpgrade(cfg);
-                if (GUI.Button(upRect, maxed ? "Up\nMAX" : $"Up L{upTier + 1}\n{save.NextTurretUpgradeCost(cfg)}", _paletteStyle))
+                if (GUI.Button(upRect, maxed ? "Up MAX" : $"Up {save.NextTurretUpgradeCost(cfg)}", _paletteStyle))
                     save.PurchaseTurretUpgrade(cfg);
                 GUI.enabled = true;
             }
@@ -275,13 +277,13 @@ namespace BulletHeaven.UI
         {
             _paletteStyle ??= new GUIStyle(GUI.skin.button) { wordWrap = true };
 
-            var clearRect = MobileUI.EnsureMinSize(new Rect(Screen.width * 0.03f, Screen.height * 0.75f,
-                                                            Screen.width * 0.18f, Screen.height * 0.08f));
-            if (GUI.Button(clearRect, "Clear All\n(to stock)", _paletteStyle))
+            var clearRect = MobileUI.EnsureMinSize(new Rect(Screen.width * 0.60f, Screen.height * 0.91f,
+                                                            Screen.width * 0.15f, Screen.height * 0.06f));
+            if (GUI.Button(clearRect, "Clear All (to stock)", _paletteStyle))
                 ClearAll(save);
 
-            var backRect = MobileUI.EnsureMinSize(new Rect(Screen.width * 0.03f, Screen.height * 0.87f,
-                                                           Screen.width * 0.18f, Screen.height * 0.08f));
+            var backRect = MobileUI.EnsureMinSize(new Rect(Screen.width * 0.80f, Screen.height * 0.91f,
+                                                           Screen.width * 0.12f, Screen.height * 0.06f));
             if (GUI.Button(backRect, "Back", _paletteStyle))
                 Close();
         }

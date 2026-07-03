@@ -57,6 +57,9 @@ namespace BulletHeaven.Core
             return true;
         }
 
+        // Respawn Beacon structures grant an extra life for the current run.
+        public void AddBonusLife() => LivesRemaining++;
+
         public bool SpendScrap(int n)
         {
             if (n < 0 || CurrentScrap < n) return false;

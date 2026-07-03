@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7adf125cd6914e28860b9d0fd44826c, type: 3}
+  m_Name: XPCollectorConfig
+  m_EditorClassIdentifier: Assembly-CSharp::BulletHeaven.Structures.StructureConfig
+  structureId: xp_collector
+  displayName: XP Collector
+  description: Pulls XP orbs within range straight to the hero.
+  type: 0
+  footprint: {x: 1, y: 1}
+  macroCost: 30
+  prefab: {fileID: 3202097848269824410, guid: 1bc8138ef3ec47c6b560af894869d253, type: 3}
+  tiers:
+  - maxHP: 80
+    upgradeScrapCost: 0
+    damage: 0
+    fireInterval: 1
+    range: 5
+    bulletSpeed: 0
+  - maxHP: 120
+    upgradeScrapCost: 15
+    damage: 0
+    fireInterval: 1
+    range: 6.5
+    bulletSpeed: 0
+  - maxHP: 170
+    upgradeScrapCost: 30
+    damage: 0
+    fireInterval: 1
+    range: 8
+    bulletSpeed: 0
