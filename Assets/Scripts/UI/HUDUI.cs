@@ -2,6 +2,7 @@ using UnityEngine;
 using BulletHeaven.Core;
 using BulletHeaven.Enemies;
 using BulletHeaven.Player;
+using BulletHeaven.Structures;
 
 namespace BulletHeaven.UI
 {
@@ -16,6 +17,7 @@ namespace BulletHeaven.UI
 
         // Cached GUIStyles -- OnGUI runs every frame, so allocating these inline would GC every frame.
         private GUIStyle _hpStyle;
+        private GUIStyle _baseHpStyle;
         private GUIStyle _xpStyle;
         private GUIStyle _badgeStyle;
         private GUIStyle _resourceStyle;
@@ -49,6 +51,7 @@ namespace BulletHeaven.UI
             if (gm == null || gm.CurrentState == GameState.GameOver) return;
 
             DrawHPBar();
+            DrawBaseHPBar();
             DrawXPBar();
             DrawWaveTierBadge(gm);
             DrawResourceCounter(gm);
@@ -74,6 +77,28 @@ namespace BulletHeaven.UI
             _hpStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
             _hpStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.02f);
             GUI.Label(bgRect, $"HP {Mathf.CeilToInt(_player.CurrentHP)}/{Mathf.CeilToInt(_player.MaxHP)}", _hpStyle);
+        }
+
+        private void DrawBaseHPBar()
+        {
+            var core = BaseCore.Instance;
+            if (core == null) return;
+
+            float barW = Screen.width * 0.3f;
+            float barH = Screen.height * 0.035f;
+            var   bgRect = new Rect((Screen.width - barW) * 0.5f, Screen.height * 0.02f + MobileUI.SafeTop, barW, barH);
+
+            float pct = core.MaxHP > 0f ? Mathf.Clamp01(core.CurrentHP / core.MaxHP) : 0f;
+
+            GUI.color = new Color(0.15f, 0.15f, 0.15f, 0.85f);
+            GUI.DrawTexture(bgRect, Texture2D.whiteTexture);
+            GUI.color = new Color(0.2f, 0.7f, 0.9f, 1f);
+            GUI.DrawTexture(new Rect(bgRect.x, bgRect.y, bgRect.width * pct, bgRect.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+
+            _baseHpStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
+            _baseHpStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.018f);
+            GUI.Label(bgRect, $"BASE {Mathf.CeilToInt(core.CurrentHP)}/{Mathf.CeilToInt(core.MaxHP)}", _baseHpStyle);
         }
 
         private void DrawXPBar()
