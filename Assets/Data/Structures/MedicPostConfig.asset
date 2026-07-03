@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7adf125cd6914e28860b9d0fd44826c, type: 3}
+  m_Name: MedicPostConfig
+  m_EditorClassIdentifier: Assembly-CSharp::BulletHeaven.Structures.StructureConfig
+  structureId: medic_post
+  displayName: Medic Post
+  description: Heals the hero while they stand within range; damage field is HP per second.
+  type: 0
+  footprint: {x: 1, y: 1}
+  macroCost: 35
+  prefab: {fileID: 3202097848269824410, guid: 45e2904d872e431d8a6a095ecb128099, type: 3}
+  tiers:
+  - maxHP: 100
+    upgradeScrapCost: 0
+    damage: 4
+    fireInterval: 1
+    range: 3
+    bulletSpeed: 0
+  - maxHP: 150
+    upgradeScrapCost: 15
+    damage: 7
+    fireInterval: 1
+    range: 3.75
+    bulletSpeed: 0
+  - maxHP: 210
+    upgradeScrapCost: 30
+    damage: 11
+    fireInterval: 1
+    range: 4.5
+    bulletSpeed: 0

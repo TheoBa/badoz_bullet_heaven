@@ -40,6 +40,19 @@ namespace BulletHeaven.Enemies
         private   bool        _isDead;
         private   float       _targetRefreshTimer;
 
+        // Slow debuff (SlowZone structures re-apply every tick, so short durations).
+        private float _slowMultiplier = 1f;
+        private float _slowExpiry;
+
+        public void ApplySlow(float multiplier, float duration)
+        {
+            _slowMultiplier = Mathf.Clamp01(multiplier);
+            _slowExpiry     = Time.time + duration;
+        }
+
+        protected float EffectiveMoveSpeed =>
+            moveSpeed * (Time.time < _slowExpiry ? _slowMultiplier : 1f);
+
         protected virtual void Awake()
         {
             Rb         = GetComponent<Rigidbody2D>();
@@ -89,7 +102,7 @@ namespace BulletHeaven.Enemies
         protected virtual void MoveTowardTarget()
         {
             Vector2 dir = (TargetTransform.position - transform.position).normalized;
-            Rb.linearVelocity = dir * moveSpeed;
+            Rb.linearVelocity = dir * EffectiveMoveSpeed;
         }
 
         // Kept for hunter-style subclasses (Charger) that steer at the player directly.
@@ -97,7 +110,7 @@ namespace BulletHeaven.Enemies
         {
             if (PlayerTransform == null) return;
             Vector2 dir = (PlayerTransform.position - transform.position).normalized;
-            Rb.linearVelocity = dir * moveSpeed;
+            Rb.linearVelocity = dir * EffectiveMoveSpeed;
         }
 
         public virtual bool TakeDamage(float amount)

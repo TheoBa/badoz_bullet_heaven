@@ -85,8 +85,10 @@ Branch-per-feature per `CLAUDE.md`. Ordered so each phase is playable/testable a
 
 ### Phase 3 — New turret types & tech unlocks (depends on Phase 2's inventory model)
 
-- [ ] 9. **Full 7-type turret roster (data-driven additions)** — `feature/turret-roster-expansion`
+- [x] 9. **Full 7-type turret roster (data-driven additions)** — `feature/turret-roster-expansion`
   - Add `StructureConfig` assets + prefabs to `StructureCatalog.structures` for all 7: extra-respawn, XP-collector, laser (reuses `Bullet` pooling, beam visual), trap (on-trigger burst), slow-utility (new small `SlowZone` component), economy (scrap/macro-resource-per-wave tick), player-booster (buff-radius tick). Economy and player-booster need new lightweight tick-behavior scripts under `Assets/Scripts/Structures/` (e.g. `EconomyStructure.cs`, `PlayerBoosterStructure.cs`) since existing `StructureBase` only models HP/damage-dealing via the Turret Tower's bullet-fire component.
+  - *Shipped:* Respawn Beacon (+1 run life via new `RunData.AddBonusLife`), XP Collector (new `XPOrb.ForceAttract`), Laser Turret (LineRenderer beam, `damage`=DPS), Trap (trigger collider, AoE burst + rearm), Frost Pylon (new `EnemyBase.ApplySlow` debuff, half speed), Scrap Forge (2/4/6 scrap per build phase via `OnBuildPhaseStarted`), Medic Post (heal aura, `damage`=HP/s). Palette compacted to single-line rows (12 types); footer/loadout switcher moved to a bottom bar.
+  - *Verified in play mode:* all 7 spawn from the layout; beacon raised lives 0→1; Scrap Forge paid on the opening and a forced build phase (2→4); laser owns a beam renderer; 21/21 tests, no compile errors (fixed 2 new deprecation warnings).
 - [ ] 10. **Tech-unlock system + NPC interaction trigger** — `feature/tech-unlocks`
   - New `NpcInteractable` component (new file, `Assets/Scripts/World/NpcInteractable.cs`), trigger-collider-based (reuse `EnemyBase.OnCollisionStay2D`, `EnemyBase.cs:129-143`, as a reference pattern). On interact: adds an `unlockedTechId`, unlocking a specific `StructureConfig`. `DrawPalette()` filters `catalog.structures` to tech-unlocked entries (plus always-available Turret Tower/Wall). New optional `requiresTechId` field on `StructureConfig`.
 

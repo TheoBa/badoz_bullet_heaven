@@ -27,6 +27,10 @@ namespace BulletHeaven.Enemies
             }
         }
 
+        // XP Collector structures flip this so the orb flies to the player from
+        // any distance, without waiting for pickup-radius proximity.
+        public void ForceAttract() => _attracted = true;
+
         void Update()
         {
             if (_player == null) return;
