@@ -113,7 +113,9 @@ namespace BulletHeaven.Enemies
             _isDead           = true;
             Rb.linearVelocity = Vector2.zero;
             OnDeath();
-            gameObject.SetActive(false);
+            // Destroy rather than deactivate: inactive corpses accumulated for the
+            // whole run (v0 leak). WaveSpawner's alive-tracking handles null fine.
+            Destroy(gameObject);
         }
 
         // Override in subclasses for special death FX; base notifies managers
