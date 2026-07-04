@@ -15,6 +15,9 @@ namespace BulletHeaven.Enemies
         private float  _stateTimer;
         private Vector2 _dashDir;
 
+        // Dash states drive the body with raw velocity; a nav agent would fight it.
+        protected override bool UsesNavAgent => false;
+
         protected override void Awake()
         {
             base.Awake();

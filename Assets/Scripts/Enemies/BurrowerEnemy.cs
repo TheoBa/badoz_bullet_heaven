@@ -49,7 +49,7 @@ namespace BulletHeaven.Enemies
             float hop = Mathf.Min(burrowDistance, Mathf.Max(0f, toTarget.magnitude - 0.8f));
             if (hop <= 0.1f) return;
 
-            Rb.position += toTarget.normalized * hop;
+            TeleportTo(Rb.position + toTarget.normalized * hop);
         }
     }
 }

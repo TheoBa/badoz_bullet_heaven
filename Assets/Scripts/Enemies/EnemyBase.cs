@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 using BulletHeaven.Core;
 using BulletHeaven.Structures;
 
@@ -40,6 +41,11 @@ namespace BulletHeaven.Enemies
         private   bool        _isDead;
         private   float       _targetRefreshTimer;
 
+        // NavMesh pathfinding (v1.1): agents route around placed structures.
+        // Subclasses that steer with raw velocity (Charger) opt out.
+        protected NavMeshAgent Agent;
+        protected virtual bool UsesNavAgent => true;
+
         // Slow debuff (SlowZone structures re-apply every tick, so short durations).
         private float _slowMultiplier = 1f;
         private float _slowExpiry;
@@ -59,7 +65,28 @@ namespace BulletHeaven.Enemies
             Rb.gravityScale   = 0f;
             Rb.freezeRotation = true;
             Rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+
+            if (UsesNavAgent)
+            {
+                // Agent-driven movement: the agent moves the transform, so the
+                // body goes kinematic (full contacts keep structure/player
+                // collision callbacks alive).
+                Agent = gameObject.AddComponent<NavMeshAgent>();
+                Agent.updateRotation   = false;
+                Agent.updateUpAxis     = false; // mesh lies on the XY plane
+                Agent.radius           = 0.35f;
+                Agent.height           = 1f;
+                Agent.acceleration     = 999f;
+                Agent.angularSpeed     = 0f;
+                Agent.stoppingDistance = 0.05f;
+                Agent.autoBraking      = false;
+
+                Rb.bodyType                 = RigidbodyType2D.Kinematic;
+                Rb.useFullKinematicContacts = true;
+            }
         }
+
+        private bool AgentReady => Agent != null && Agent.enabled && Agent.isOnNavMesh;
 
         protected virtual void Start()
         {
@@ -82,6 +109,24 @@ namespace BulletHeaven.Enemies
 
             if (TargetTransform == null) return;
             MoveTowardTarget();
+            SiegeGrind();
+        }
+
+        // Agents halt at the carve boundary around structures, so their
+        // colliders may never touch — grind the target by proximity instead
+        // of relying on OnCollisionStay2D alone.
+        private void SiegeGrind()
+        {
+            if (aggroMode != EnemyAggroMode.Siege || TargetTransform == null) return;
+            if (TargetTransform.gameObject.layer != StructureLayer) return;
+
+            var damageable = TargetTransform.GetComponent<IDamageable>();
+            if (damageable == null) return;
+
+            var scale = TargetTransform.localScale;
+            float reach = 0.9f + 0.7f * Mathf.Max(scale.x, scale.y); // multi-cell structures are wider
+            if (((Vector2)TargetTransform.position - (Vector2)transform.position).sqrMagnitude <= reach * reach)
+                damageable.TakeDamage(contactDamage * Time.fixedDeltaTime);
         }
 
         // Hunter → player. Siege → nearest structure, falling back to the player
@@ -101,8 +146,25 @@ namespace BulletHeaven.Enemies
 
         protected virtual void MoveTowardTarget()
         {
-            Vector2 dir = (TargetTransform.position - transform.position).normalized;
-            Rb.linearVelocity = dir * EffectiveMoveSpeed;
+            if (AgentReady)
+            {
+                Rb.linearVelocity = Vector2.zero;
+                Agent.speed = EffectiveMoveSpeed;
+                Agent.SetDestination(TargetTransform.position);
+            }
+            else
+            {
+                // Mesh still baking (or agent-less subclass): straight-line fallback.
+                Vector2 dir = (TargetTransform.position - transform.position).normalized;
+                Rb.linearVelocity = dir * EffectiveMoveSpeed;
+            }
+        }
+
+        // Blink helper (Burrower): keeps the agent's internal position in sync.
+        protected void TeleportTo(Vector2 position)
+        {
+            if (AgentReady) Agent.Warp(position);
+            else            Rb.position = position;
         }
 
         // Kept for hunter-style subclasses (Charger) that steer at the player directly.
@@ -125,6 +187,7 @@ namespace BulletHeaven.Enemies
         {
             _isDead           = true;
             Rb.linearVelocity = Vector2.zero;
+            if (AgentReady) Agent.isStopped = true;
             OnDeath();
             // Destroy rather than deactivate: inactive corpses accumulated for the
             // whole run (v0 leak). WaveSpawner's alive-tracking handles null fine.
