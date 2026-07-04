@@ -27,6 +27,27 @@ namespace BulletHeaven.World
         private NavMeshDataInstance _instance;
         private readonly List<NavMeshBuildSource> _sources = new();
 
+        // Structures mark the mesh dirty as they spawn/die; rebakes batch at
+        // most twice a second so a wave chewing through a wall line doesn't
+        // trigger one bake per destroyed segment. Static so StructureBase can
+        // signal without a scene lookup (no-op outside runs — the flag just
+        // waits for the next controller).
+        private static bool _dirty;
+        private float _rebakeCooldown;
+
+        public static void MarkDirty() => _dirty = true;
+
+        void Update()
+        {
+            _rebakeCooldown -= Time.unscaledDeltaTime;
+            if (_dirty && _rebakeCooldown <= 0f)
+            {
+                _dirty          = false;
+                _rebakeCooldown = 0.5f;
+                Rebake();
+            }
+        }
+
         void Awake()
         {
             if (Instance != null) { Destroy(gameObject); return; }
