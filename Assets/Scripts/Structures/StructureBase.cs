@@ -41,12 +41,14 @@ namespace BulletHeaven.Structures
         {
             StructureRegistry.Register(this);
             if (config != null && config.type == StructureType.Wall) WallBonds.MarkDirty();
+            World.NavMeshController2D.MarkDirty(); // walkable surface changed
         }
 
         protected virtual void OnDisable()
         {
             StructureRegistry.Unregister(this);
             if (config != null && config.type == StructureType.Wall) WallBonds.MarkDirty();
+            World.NavMeshController2D.MarkDirty();
         }
 
         // For runtime-spawned structures (designer layout instantiation, build phase).
