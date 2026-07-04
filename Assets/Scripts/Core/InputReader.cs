@@ -11,6 +11,7 @@ namespace BulletHeaven.Core
         public Vector2 MoveInput { get; private set; }
 
         public event Action OnPausePressed;
+        public event Action OnDevModeTogglePressed;
 
         private InputSystem_Actions _actions;
 
@@ -25,14 +26,16 @@ namespace BulletHeaven.Core
 
         void OnEnable()
         {
-            _actions.Player.Pause.performed += OnPause;
+            _actions.Player.Pause.performed         += OnPause;
+            _actions.Player.DevModeToggle.performed += OnDevModeToggle;
             _actions.Player.Enable();
         }
 
         void OnDisable()
         {
             MoveInput = Vector2.zero;
-            _actions.Player.Pause.performed -= OnPause;
+            _actions.Player.Pause.performed         -= OnPause;
+            _actions.Player.DevModeToggle.performed -= OnDevModeToggle;
             _actions.Player.Disable();
         }
 
@@ -40,6 +43,7 @@ namespace BulletHeaven.Core
 
         void Update() => MoveInput = _actions.Player.Move.ReadValue<Vector2>();
 
-        private void OnPause(InputAction.CallbackContext ctx) => OnPausePressed?.Invoke();
+        private void OnPause(InputAction.CallbackContext ctx)         => OnPausePressed?.Invoke();
+        private void OnDevModeToggle(InputAction.CallbackContext ctx) => OnDevModeTogglePressed?.Invoke();
     }
 }

@@ -60,6 +60,9 @@ namespace BulletHeaven.Core
         // Respawn Beacon structures grant an extra life for the current run.
         public void AddBonusLife() => LivesRemaining++;
 
+        // Dev-mode lever: keep the HUD in sync with a wave jump.
+        public void DevSetWave(int wave) => CurrentWave = wave;
+
         public bool SpendScrap(int n)
         {
             if (n < 0 || CurrentScrap < n) return false;

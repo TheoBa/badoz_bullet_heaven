@@ -131,23 +131,27 @@ Branch-per-feature per `CLAUDE.md`. Ordered so each phase is playable/testable a
 
 ### Phase 6 — Dev mode (last: tooling over the systems built in Phases 1-5)
 
-- [ ] 18. **Dev-mode toggle + fast-forward/jump levers + debug panel** — `feature/dev-mode`
+- [x] 18. **Dev-mode toggle + fast-forward/jump levers + debug panel** — `feature/dev-mode`
   - New `DevModeController` (`Assets/Scripts/Core/DevModeController.cs`), gated behind an explicit unlock flag or `Debug.isDebugBuild`. New InputAction in `Assets/InputSystem_Actions.inputactions` wired through `InputReader` (new `OnDevModeTogglePressed` event mirroring the existing `OnPausePressed` pattern). `DevModeUI` (OnGUI panel, same cached-`GUIStyle` pattern as `BaseDesignerUI.cs:29-33`) exposes: jump to wave N, grant macro-resources/scrap/XP/hero-points directly, set player level. No rewind/snapshot.
+  - *Shipped:* `DevModeToggle` action (F10) added to the Player map (wrapper regenerated); `DevModeController` self-bootstraps via `RuntimeInitializeOnLoadMethod` only when `Debug.isDebugBuild` (no scene wiring, unreachable in release); panel levers: +100 resources, +3 hero points, +50 scrap, +100 XP, level-up, jump +5/+10 waves via new `WaveSpawner.DevJumpToWave` (clears the field, re-enters build phase, syncs `RunData` HUD wave).
+  - *Verified in play mode:* controller bootstrapped and toggled; all levers exercised — res 34→134, hero 0→3, scrap +51, level 1→2 (skill pick fired), wave 1→10 with HUD synced (screenshot). 21/21 tests, clean compile.
 
 ## v1.1 done when
 
-- [ ] Base designer: turrets bought into an inventory separately from placement; per-type repeat-purchase cost scales up; grid/turret-slot/wall-slot sizes are purchasable and reflected live
-- [ ] Rectangular multi-cell turret footprints (2x1/2x2/3x1) place, render, and save/load correctly; adjacent walls visually/mechanically bond
-- [ ] 3 concurrent base loadouts can be saved, slotted, and switched between per encampment
-- [ ] 2 encampments exist, each with its own bestiary (encampment-bound + shared-pool enemies) and its own idle macro-resource generator scaled by that encampment's max wave cleared
-- [ ] Killing a boss for the first time (and only the first time) grants hero points; hero points spend into a dense hero tree distinct from the existing passive tree
-- [ ] At least one NPC interaction unlocks a new turret type in the base designer palette that was previously hidden
-- [ ] All 7 new turret types are placeable and functionally distinct (damage, utility, economy archetypes represented)
-- [ ] Turret-property upgrade sink purchasable in the hub, applies globally to all placed instances of that turret type
-- [ ] Enemies pathfind via NavMesh around placed structures to reach the base when a clear path exists; NavMesh rebakes correctly after structures are added/removed/destroyed without desyncing
-- [ ] At least one enemy type demonstrates special aggro (nearest wall/tower rather than base) distinct from default siege behavior
-- [ ] Dev-mode debug panel can fast-forward/jump to a target wave and grant arbitrary resources/XP/hero-points for balancing, gated from normal play
-- [ ] Save persists all new v1.1 state across restarts: hero points/tree, tech unlocks, turret inventory, base upgrade levels, per-encampment idle timers/max-wave, defeated-boss ledger
+All shipped and verified across PRs #36–#53 (all merged to `main`):
+
+- [x] Base designer: turrets bought into an inventory separately from placement; per-type repeat-purchase cost scales up; grid/turret-slot/wall-slot sizes are purchasable and reflected live (PRs #39, #40)
+- [x] Rectangular multi-cell turret footprints (2x1/2x2/3x1) place, render, and save/load correctly; adjacent walls visually/mechanically bond (PRs #36, #42)
+- [x] 3 concurrent base loadouts can be saved, slotted, and switched between per encampment (PR #41)
+- [x] 2 encampments exist, each with its own bestiary (encampment-bound + shared-pool enemies) and its own idle macro-resource generator scaled by that encampment's max wave cleared (PRs #46, #47, #49)
+- [x] Killing a boss for the first time (and only the first time) grants hero points; hero points spend into a dense hero tree distinct from the existing passive tree (PRs #37, #48)
+- [x] At least one NPC interaction unlocks a new turret type in the base designer palette that was previously hidden (PR #45 — Laser Turret via the Run-scene tech vendor)
+- [x] All 7 new turret types are placeable and functionally distinct (damage, utility, economy archetypes represented) (PR #44)
+- [x] Turret-property upgrade sink purchasable in the hub, applies globally to all placed instances of that turret type (PR #43)
+- [x] Enemies pathfind via NavMesh around placed structures to reach the base when a clear path exists; NavMesh rebakes correctly after structures are added/removed/destroyed without desyncing (PRs #50, #51)
+- [x] At least one enemy type demonstrates special aggro (nearest wall/tower rather than base) distinct from default siege behavior (PR #52 — Burrower is a dedicated wall-breaker)
+- [x] Dev-mode debug panel can fast-forward/jump to a target wave and grant arbitrary resources/XP/hero-points for balancing, gated from normal play (PR #53)
+- [x] Save persists all new v1.1 state across restarts: hero points/tree, tech unlocks, turret inventory, base upgrade levels, per-encampment idle timers/max-wave, defeated-boss ledger (PRs #37, #38 + consumers)
 
 ## Verification
 

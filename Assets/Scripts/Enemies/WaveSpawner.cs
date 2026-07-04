@@ -106,6 +106,29 @@ namespace BulletHeaven.Enemies
             if (InBuildPhase) EndBuildPhase();
         }
 
+        public int CurrentWaveNumber => _wave;
+
+        // Dev-mode lever: fast-forward wave progression for balancing. Clears
+        // the field and re-enters a short build phase at the target wave.
+        public void DevJumpToWave(int targetWave)
+        {
+            foreach (var e in _aliveEnemies)
+                if (e != null) Destroy(e.gameObject);
+            _aliveEnemies.Clear();
+            StopAllCoroutines();
+            _spawning       = false;
+            _waitingForBoss = false;
+
+            _wave = Mathf.Max(0, targetWave - 1); // next spawned wave IS targetWave
+            int bossEvery = TierManager.Instance != null
+                ? TierManager.Instance.CurrentTierData.bossEveryNWaves
+                : int.MaxValue;
+            _waveInTier = bossEvery == int.MaxValue ? _wave : _wave % bossEvery;
+
+            GameManager.Instance?.RunData.DevSetWave(_wave);
+            EnterBuildPhase(5f);
+        }
+
         private void EndBuildPhase()
         {
             InBuildPhase = false;
