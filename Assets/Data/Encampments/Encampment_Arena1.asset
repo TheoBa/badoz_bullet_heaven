@@ -15,4 +15,6 @@ MonoBehaviour:
   encampmentId: arena1
   displayName: Verdant Outpost
   tierConfig: {fileID: 11400000, guid: 7be3e348b42404d66bdffc919c251926, type: 2}
-  encampmentEnemies: []
+  encampmentEnemies:
+  - prefab: {fileID: 3644384112913509083, guid: 2bcf435edd2348d58457fe55aeb962f8, type: 3}
+    weight: 2

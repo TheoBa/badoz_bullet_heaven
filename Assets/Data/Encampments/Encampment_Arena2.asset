@@ -14,5 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BulletHeaven.Enemies.EncampmentConfig
   encampmentId: arena2
   displayName: Ashen Frontier
-  tierConfig: {fileID: 11400000, guid: 7be3e348b42404d66bdffc919c251926, type: 2}
-  encampmentEnemies: []
+  tierConfig: {fileID: 11400000, guid: 561b7539aa644920b5e1833df3340a22, type: 2}
+  encampmentEnemies:
+  - prefab: {fileID: 3644384112913509083, guid: 9d8666f7b1de465da297b564827b7190, type: 3}
+    weight: 4
