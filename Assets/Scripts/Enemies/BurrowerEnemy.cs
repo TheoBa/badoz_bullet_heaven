@@ -19,7 +19,7 @@ namespace BulletHeaven.Enemies
             moveSpeed     = 1.8f;
             contactDamage = 10f;
             xpValue       = 9f;
-            aggroMode     = EnemyAggroMode.Siege;
+            aggroMode     = EnemyAggroMode.SiegeWalls; // dedicated wall-breaker
         }
 
         protected override void Start()

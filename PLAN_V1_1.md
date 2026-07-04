@@ -124,8 +124,10 @@ Branch-per-feature per `CLAUDE.md`. Ordered so each phase is playable/testable a
   - Wire rebake to fire on structure placement/removal — `StructureBase.OnStructureDestroyed` (`StructureBase.cs:23`) and placement via `StructureFactory.Spawn()`/`BaseLayoutSpawner.Start()`. Add a rebake trigger at run-start (after `BaseLayoutSpawner` finishes) and on structure destruction, batched per the resolved granularity (e.g. once per build-phase-end via `WaveSpawner`'s build-phase-end hook rather than per-individual-change).
   - *Resolved granularity:* `StructureBase.OnEnable/OnDisable` → `NavMeshController2D.MarkDirty()` (mirrors `WallBonds`); the controller debounces to at most one rebake per 0.5s, so a wave chewing through a wall line costs one bake, not one per segment. Run-start bake unchanged (1-frame-delayed Start). The bake itself is async and tiny (≤ ~40 box sources at 20x20), so per-change dirtying needed no build-phase batching.
   - *Verified in play mode:* killing a bonded wall (999999 dmg → group-split killed the whole 15-wall line, bonding double-checked) rebaked the mesh (233→116 verts) and the wall's cell at (0,-3) sampled walkable again. 21/21 tests, clean compile.
-- [ ] 17. **Special-aggro nearest-wall/tower targeting extension** — `feature/aggro-nearest-structure`
+- [x] 17. **Special-aggro nearest-wall/tower targeting extension** — `feature/aggro-nearest-structure`
   - Small additive change to `EnemyBase.AcquireTarget()` (`EnemyBase.cs:76-87`) — confirm/adjust which enemy types use nearest-wall/tower vs nearest-any-structure targeting now that real pathfinding exists. Lands after #15 so "clear path to base" is an actual verified pathfinding property.
+  - *Resolved enum shape:* `EnemyAggroMode` gains `SiegeWalls`/`SiegeTurrets`; `StructureRegistry.NearestOfType(pos, StructureType)` filters by category (core excluded — it's not a `StructureBase`); special-aggro falls back to nearest-any, then player. Contact/proximity grind gates on the new `IsSiege` helper. The **Burrower** is the demonstrating type (`SiegeWalls`, a dedicated wall-breaker).
+  - *Verified in play mode:* a Burrower spawned 1.0u from a turret acquired the farther wall as its target and moved to grind it. 21/21 tests, clean compile.
 
 ### Phase 6 — Dev mode (last: tooling over the systems built in Phases 1-5)
 
