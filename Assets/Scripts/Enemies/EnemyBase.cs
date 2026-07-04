@@ -5,8 +5,10 @@ using BulletHeaven.Structures;
 
 namespace BulletHeaven.Enemies
 {
-    // Hunters chase the player; siege units beeline the nearest structure and attack it.
-    public enum EnemyAggroMode { Hunter, Siege }
+    // Hunters chase the player; siege units path to the nearest structure and
+    // attack it. The special-aggro variants prioritize one structure category
+    // (wall-breakers, turret-snipers), falling back to any structure.
+    public enum EnemyAggroMode { Hunter, Siege, SiegeWalls, SiegeTurrets }
 
     [RequireComponent(typeof(Rigidbody2D))]
     [RequireComponent(typeof(CircleCollider2D))]
@@ -117,7 +119,7 @@ namespace BulletHeaven.Enemies
         // of relying on OnCollisionStay2D alone.
         private void SiegeGrind()
         {
-            if (aggroMode != EnemyAggroMode.Siege || TargetTransform == null) return;
+            if (!IsSiege || TargetTransform == null) return;
             if (TargetTransform.gameObject.layer != StructureLayer) return;
 
             var damageable = TargetTransform.GetComponent<IDamageable>();
@@ -129,19 +131,28 @@ namespace BulletHeaven.Enemies
                 damageable.TakeDamage(contactDamage * Time.fixedDeltaTime);
         }
 
-        // Hunter → player. Siege → nearest structure, falling back to the player
-        // so units are never idle if no structure is alive.
+        protected bool IsSiege => aggroMode != EnemyAggroMode.Hunter;
+
+        // Hunter → player. Siege → nearest structure (special-aggro variants
+        // prefer their category first), falling back to the player so units
+        // are never idle if no structure is alive.
         protected virtual void AcquireTarget()
         {
-            if (aggroMode == EnemyAggroMode.Siege)
-            {
-                var structure = StructureRegistry.NearestTo(transform.position);
-                TargetTransform = structure != null ? structure.transform : PlayerTransform;
-            }
-            else
+            if (!IsSiege)
             {
                 TargetTransform = PlayerTransform;
+                return;
             }
+
+            Component structure = aggroMode switch
+            {
+                EnemyAggroMode.SiegeWalls   => StructureRegistry.NearestOfType(transform.position, StructureType.Wall),
+                EnemyAggroMode.SiegeTurrets => StructureRegistry.NearestOfType(transform.position, StructureType.Turret),
+                _                           => null,
+            };
+            structure ??= StructureRegistry.NearestTo(transform.position);
+
+            TargetTransform = structure != null ? structure.transform : PlayerTransform;
         }
 
         protected virtual void MoveTowardTarget()
@@ -214,7 +225,7 @@ namespace BulletHeaven.Enemies
             }
 
             // Siege units grind down structures on contact (damage-per-second, like player contact)
-            if (aggroMode == EnemyAggroMode.Siege && col.gameObject.layer == StructureLayer)
+            if (IsSiege && col.gameObject.layer == StructureLayer)
                 col.gameObject.GetComponent<IDamageable>()?.TakeDamage(contactDamage * Time.fixedDeltaTime);
         }
 
