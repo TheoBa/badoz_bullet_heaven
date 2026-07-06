@@ -59,7 +59,7 @@ namespace BulletHeaven.Structures
             CurrentHP = MaxHP;
         }
 
-        public bool TakeDamage(float amount)
+        public bool TakeDamage(float amount, HitInfo hitInfo = default)
         {
             if (IsDestroyed) return false;
 

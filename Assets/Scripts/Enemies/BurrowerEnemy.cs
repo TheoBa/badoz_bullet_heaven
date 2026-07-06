@@ -20,6 +20,7 @@ namespace BulletHeaven.Enemies
             contactDamage = 10f;
             xpValue       = 9f;
             aggroMode     = EnemyAggroMode.SiegeWalls; // dedicated wall-breaker
+            deathVfxColor = new Color(0.6f, 0.45f, 0.3f);
         }
 
         protected override void Start()

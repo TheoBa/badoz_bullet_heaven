@@ -1,7 +1,9 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.AI;
 using BulletHeaven.Core;
 using BulletHeaven.Structures;
+using BulletHeaven.VFX;
 
 namespace BulletHeaven.Enemies
 {
@@ -26,6 +28,9 @@ namespace BulletHeaven.Enemies
         [SerializeField] protected float scrapDropChance = 0.25f;
         [SerializeField] protected int   scrapValue      = 1;
 
+        [Header("Visual")]
+        [SerializeField] protected Color deathVfxColor = Color.white;
+
         [Header("Aggro")]
         [SerializeField] protected EnemyAggroMode aggroMode = EnemyAggroMode.Hunter;
 
@@ -36,12 +41,23 @@ namespace BulletHeaven.Enemies
         public int   ScrapValue      => scrapValue;
         public EnemyAggroMode AggroMode => aggroMode;
 
-        protected float       CurrentHP;
-        protected Transform   PlayerTransform;
-        protected Transform   TargetTransform;
-        protected Rigidbody2D Rb;
-        private   bool        _isDead;
-        private   float       _targetRefreshTimer;
+        protected float         CurrentHP;
+        protected Transform     PlayerTransform;
+        protected Transform     TargetTransform;
+        protected Rigidbody2D   Rb;
+        protected SpriteRenderer SpriteRenderer;
+        private   bool          _isDead;
+        private   float         _targetRefreshTimer;
+        private   bool          _knockedBack;
+
+        private static readonly AnimationCurve HitFlashCurve = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
+        private static readonly AnimationCurve KnockbackCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+        private const float HitFlashDuration = 0.08f;
+
+        private Color     _baseSpriteColor;
+        private bool      _baseColorCached;
+        private Coroutine _hitFlashRoutine;
+        private Coroutine _knockbackRoutine;
 
         // NavMesh pathfinding (v1.1): agents route around placed structures.
         // Subclasses that steer with raw velocity (Charger) opt out.
@@ -63,7 +79,8 @@ namespace BulletHeaven.Enemies
 
         protected virtual void Awake()
         {
-            Rb         = GetComponent<Rigidbody2D>();
+            Rb             = GetComponent<Rigidbody2D>();
+            SpriteRenderer = GetComponentInChildren<SpriteRenderer>();
             Rb.gravityScale   = 0f;
             Rb.freezeRotation = true;
             Rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
@@ -110,7 +127,7 @@ namespace BulletHeaven.Enemies
             }
 
             if (TargetTransform == null) return;
-            MoveTowardTarget();
+            if (!_knockedBack) MoveTowardTarget();
             SiegeGrind();
         }
 
@@ -186,12 +203,75 @@ namespace BulletHeaven.Enemies
             Rb.linearVelocity = dir * EffectiveMoveSpeed;
         }
 
-        public virtual bool TakeDamage(float amount)
+        public virtual bool TakeDamage(float amount, HitInfo hitInfo = default)
         {
             if (_isDead) return false;
             CurrentHP -= amount;
+            CombatFXService.Instance?.OnEnemyHit(this, amount, hitInfo);
             if (CurrentHP <= 0f) { Die(); return true; }
             return false;
+        }
+
+        public void PlayHitFlash()
+        {
+            if (SpriteRenderer == null) return;
+            if (!_baseColorCached) { _baseSpriteColor = SpriteRenderer.color; _baseColorCached = true; }
+
+            if (_hitFlashRoutine != null) StopCoroutine(_hitFlashRoutine);
+            _hitFlashRoutine = StartCoroutine(HitFlashRoutine());
+        }
+
+        private IEnumerator HitFlashRoutine()
+        {
+            float t = 0f;
+            while (t < HitFlashDuration)
+            {
+                t += Time.deltaTime;
+                float flashAmount = HitFlashCurve.Evaluate(t / HitFlashDuration);
+                SpriteRenderer.color = Color.Lerp(_baseSpriteColor, Color.white, flashAmount);
+                yield return null;
+            }
+            SpriteRenderer.color = _baseSpriteColor;
+            _hitFlashRoutine     = null;
+        }
+
+        public void ApplyKnockback(Vector2 direction, float distance = 0.25f, float duration = 0.12f)
+        {
+            if (direction.sqrMagnitude < 0.0001f) return;
+            if (_knockbackRoutine != null) StopCoroutine(_knockbackRoutine);
+            _knockbackRoutine = StartCoroutine(KnockbackRoutine(direction.normalized, distance, duration));
+        }
+
+        // Unified for both NavMeshAgent-driven enemies (kinematic body) and
+        // agent-less ones (dynamic body, e.g. ChargerEnemy): disable the agent
+        // so FixedUpdate's fallback steering doesn't fight the manual lerp, then
+        // re-sync via Agent.Warp. No physics impulse — it won't move kinematic bodies.
+        private IEnumerator KnockbackRoutine(Vector2 direction, float distance, float duration)
+        {
+            _knockedBack = true;
+            bool hadAgent = AgentReady;
+            if (hadAgent) Agent.enabled = false;
+
+            Vector2 startPos = Rb.position;
+            Vector2 endPos   = startPos + direction * distance;
+
+            float t = 0f;
+            while (t < duration)
+            {
+                t += Time.deltaTime;
+                float n = KnockbackCurve.Evaluate(Mathf.Clamp01(t / duration));
+                Rb.MovePosition(Vector2.Lerp(startPos, endPos, n));
+                yield return null;
+            }
+            Rb.MovePosition(endPos);
+
+            if (hadAgent)
+            {
+                Agent.enabled = true;
+                Agent.Warp(Rb.position);
+            }
+            _knockedBack      = false;
+            _knockbackRoutine = null;
         }
 
         protected virtual void Die()
@@ -199,6 +279,7 @@ namespace BulletHeaven.Enemies
             _isDead           = true;
             Rb.linearVelocity = Vector2.zero;
             if (AgentReady) Agent.isStopped = true;
+            CombatFXService.Instance?.OnEnemyDeath(this, deathVfxColor);
             OnDeath();
             // Destroy rather than deactivate: inactive corpses accumulated for the
             // whole run (v0 leak). WaveSpawner's alive-tracking handles null fine.

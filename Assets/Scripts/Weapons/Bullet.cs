@@ -15,8 +15,10 @@ namespace BulletHeaven.Weapons
         private float          _maxRange;
         private Vector2        _startPos;
         private int            _piercesRemaining;
-        private Action<float>   _onHit;
-        private Action<Vector2> _onKill;
+        private Action<float, HitInfo> _onHit;
+        private Action<Vector2>        _onKill;
+
+        [SerializeField] private TrailRenderer trail;
 
         private Rigidbody2D _rb;
 
@@ -32,7 +34,7 @@ namespace BulletHeaven.Weapons
 
         public void Init(GameObjectPool pool, Vector2 direction, float speed,
                          float damage, float maxRange, int pierces = 0,
-                         Action<float> onHit = null, Action<Vector2> onKill = null)
+                         Action<float, HitInfo> onHit = null, Action<Vector2> onKill = null)
         {
             _pool             = pool;
             _direction        = direction.normalized;
@@ -50,6 +52,9 @@ namespace BulletHeaven.Weapons
         {
             // Reset velocity when re-used from pool (Init re-sets it)
             if (_rb != null) _rb.linearVelocity = Vector2.zero;
+            // Not `trail?.Clear()`: the ?. null-check bypasses Unity's overloaded
+            // ==, so an unassigned serialized reference still throws on .Clear().
+            if (trail != null) trail.Clear();
         }
 
         void Update()
@@ -63,9 +68,10 @@ namespace BulletHeaven.Weapons
             var target = other.GetComponent<IDamageable>();
             if (target == null) return;
 
-            Vector2 hitPos = transform.position;
-            bool    killed = target.TakeDamage(_damage);
-            _onHit?.Invoke(_damage);
+            Vector2 hitPos  = transform.position;
+            var     hitInfo = new HitInfo(hitPos, _direction);
+            bool    killed  = target.TakeDamage(_damage, hitInfo);
+            _onHit?.Invoke(_damage, hitInfo);
             if (killed) _onKill?.Invoke(hitPos);
 
             if (_piercesRemaining > 0)
