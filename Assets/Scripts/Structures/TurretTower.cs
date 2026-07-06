@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using BulletHeaven.Core;
 using BulletHeaven.Skills;
@@ -17,6 +18,16 @@ namespace BulletHeaven.Structures
         private readonly Collider2D[] _overlapBuffer = new Collider2D[32];
         private float _fireTimer;
 
+        [Header("Recoil")]
+        [SerializeField] private Transform      visualRoot;
+        [SerializeField] private float          recoilScale    = 0.85f;
+        [SerializeField] private float          recoilDuration = 0.12f;
+        [SerializeField] private AnimationCurve recoilCurve    = new AnimationCurve(
+            new Keyframe(0, 0), new Keyframe(0.15f, 1), new Keyframe(1, 0));
+
+        private Vector3    _visualBaseScale = Vector3.one;
+        private Coroutine  _recoilRoutine;
+
         void Start()
         {
             if (_sharedBulletPool == null)
@@ -26,6 +37,8 @@ namespace BulletHeaven.Structures
                 if (_sharedBulletPool == null)
                     Debug.LogWarning("TurretTower: no TurretBulletPool in scene — turret will not fire.");
             }
+
+            if (visualRoot != null) _visualBaseScale = visualRoot.localScale;
         }
 
         void Update()
@@ -60,11 +73,44 @@ namespace BulletHeaven.Structures
                 SynergyEffects.GetTurretDamage(tier.damage * GlobalUpgradeMultiplier),
                 maxRange: tier.range + 2f,
                 onHit: HandleTurretHit, onKill: HandleTurretKill);
+
+            TriggerRecoil();
         }
 
         private void HandleTurretHit(float dmg, HitInfo info) => CombatFXService.Instance?.SpawnImpactSpark(info);
 
         private void HandleTurretKill(Vector2 position) { }
+
+        public override void Upgrade()
+        {
+            base.Upgrade();
+            if (visualRoot != null)
+            {
+                visualRoot.localScale *= 1.12f; // mirror StructureBase.Upgrade()'s root-scale growth onto the renderer-holding child
+                _visualBaseScale = visualRoot.localScale;
+            }
+        }
+
+        private void TriggerRecoil()
+        {
+            if (visualRoot == null) return;
+            if (_recoilRoutine != null) StopCoroutine(_recoilRoutine);
+            _recoilRoutine = StartCoroutine(RecoilRoutine());
+        }
+
+        private IEnumerator RecoilRoutine()
+        {
+            float t = 0f;
+            while (t < recoilDuration)
+            {
+                t += Time.deltaTime;
+                float punch = recoilCurve.Evaluate(Mathf.Clamp01(t / recoilDuration));
+                visualRoot.localScale = _visualBaseScale * Mathf.Lerp(1f, recoilScale, punch);
+                yield return null;
+            }
+            visualRoot.localScale = _visualBaseScale;
+            _recoilRoutine = null;
+        }
 
         private Transform FindNearestEnemy(float range)
         {

@@ -3,6 +3,7 @@ using UnityEngine;
 using BulletHeaven.Core;
 using BulletHeaven.Meta;
 using BulletHeaven.Structures;
+using BulletHeaven.VFX;
 
 namespace BulletHeaven.Player
 {
@@ -30,9 +31,12 @@ namespace BulletHeaven.Player
 
         private const float ShieldCooldownDuration = 8f;
         private const float RespawnInvulnDuration  = 2f;
+        private const float HeavyDamageThreshold   = 15f;
+        private const float LightShakeCooldown     = 0.15f;
 
         private float _shieldCooldownRemaining;
         private float _invulnRemaining;
+        private float _shakeCooldownRemaining;
 
         public bool IsInvulnerable => _invulnRemaining > 0f;
 
@@ -46,6 +50,8 @@ namespace BulletHeaven.Player
                 _shieldCooldownRemaining -= Time.deltaTime;
             if (_invulnRemaining > 0f)
                 _invulnRemaining -= Time.deltaTime;
+            if (_shakeCooldownRemaining > 0f)
+                _shakeCooldownRemaining -= Time.deltaTime;
         }
 
         public void Initialize()
@@ -110,6 +116,18 @@ namespace BulletHeaven.Player
 
             float mitigated = Mathf.Max(0f, amount - ArmorFlat);
             CurrentHP = Mathf.Max(0f, CurrentHP - mitigated);
+
+            if (mitigated >= HeavyDamageThreshold)
+            {
+                CameraShakeService.Instance?.ShakeHeavy();
+                _shakeCooldownRemaining = LightShakeCooldown; // absorb into the same window, avoid an immediate double-shake
+            }
+            else if (_shakeCooldownRemaining <= 0f)
+            {
+                CameraShakeService.Instance?.ShakeLight();
+                _shakeCooldownRemaining = LightShakeCooldown;
+            }
+
             if (CurrentHP <= 0f) Die();
         }
 

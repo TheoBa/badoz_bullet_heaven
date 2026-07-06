@@ -9,6 +9,7 @@ namespace BulletHeaven.Structures
     public class StructureBase : MonoBehaviour, IDamageable
     {
         [SerializeField] protected StructureConfig config;
+        [SerializeField] protected GameObject      upgradePuffPrefab;
 
         public StructureConfig Config      => config;
         public int             TierIndex   { get; private set; }
@@ -119,6 +120,7 @@ namespace BulletHeaven.Structures
             TierIndex++;
             CurrentHP = MaxHP; // upgrading rebuilds the structure to full
             transform.localScale *= 1.12f; // placeholder tier feedback
+            if (upgradePuffPrefab != null) Instantiate(upgradePuffPrefab, transform.position, Quaternion.identity);
         }
     }
 }
