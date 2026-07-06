@@ -1,4 +1,5 @@
 using UnityEngine;
+using BulletHeaven.Audio;
 using BulletHeaven.Core;
 using BulletHeaven.Player;
 using BulletHeaven.VFX;
@@ -70,6 +71,7 @@ namespace BulletHeaven.Weapons
             go.transform.rotation = Quaternion.identity;
 
             CombatFXService.Instance?.SpawnMuzzleFlash(transform.position, direction);
+            AudioManager.Instance?.PlaySfx(SfxId.Shoot);
 
             float dmg = baseDamage * (_playerStats != null ? _playerStats.DamageMultiplier : 1f);
             go.GetComponent<Bullet>().Init(bulletPool, direction, bulletSpeed, dmg, bulletRange, ExtraPierces,

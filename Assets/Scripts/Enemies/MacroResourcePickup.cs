@@ -1,4 +1,5 @@
 using UnityEngine;
+using BulletHeaven.Audio;
 using BulletHeaven.Core;
 using BulletHeaven.Player;
 
@@ -39,6 +40,7 @@ namespace BulletHeaven.Enemies
         private void Collect()
         {
             GameManager.Instance?.RunData.AddResource(1);
+            AudioManager.Instance?.PlaySfx(SfxId.Pickup);
             _pool?.Release(gameObject);
         }
     }

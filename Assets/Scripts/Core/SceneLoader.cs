@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using BulletHeaven.Audio;
 
 namespace BulletHeaven.Core
 {
@@ -31,6 +32,7 @@ namespace BulletHeaven.Core
         {
             yield return Fade(1f);
             yield return SceneManager.LoadSceneAsync(sceneName);
+            AudioManager.Instance?.PlayMusicForScene(sceneName);
             yield return Fade(0f);
         }
 

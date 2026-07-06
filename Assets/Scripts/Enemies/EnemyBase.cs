@@ -30,6 +30,8 @@ namespace BulletHeaven.Enemies
 
         [Header("Visual")]
         [SerializeField] protected Color deathVfxColor = Color.white;
+        [Tooltip("Optional low-poly model prefab to instantiate as a child once Phase 2 art is sourced. Null = keep the current SpriteRenderer visual.")]
+        [SerializeField] protected GameObject modelOverride;
 
         [Header("Aggro")]
         [SerializeField] protected EnemyAggroMode aggroMode = EnemyAggroMode.Hunter;
@@ -45,7 +47,7 @@ namespace BulletHeaven.Enemies
         protected Transform     PlayerTransform;
         protected Transform     TargetTransform;
         protected Rigidbody2D   Rb;
-        protected SpriteRenderer SpriteRenderer;
+        private   FlashableRenderer _flashTarget;
         private   bool          _isDead;
         private   float         _targetRefreshTimer;
         private   bool          _knockedBack;
@@ -54,8 +56,6 @@ namespace BulletHeaven.Enemies
         private static readonly AnimationCurve KnockbackCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
         private const float HitFlashDuration = 0.08f;
 
-        private Color     _baseSpriteColor;
-        private bool      _baseColorCached;
         private Coroutine _hitFlashRoutine;
         private Coroutine _knockbackRoutine;
 
@@ -79,8 +79,11 @@ namespace BulletHeaven.Enemies
 
         protected virtual void Awake()
         {
-            Rb             = GetComponent<Rigidbody2D>();
-            SpriteRenderer = GetComponentInChildren<SpriteRenderer>();
+            Rb           = GetComponent<Rigidbody2D>();
+            // Phase 2 hook: once model prefabs carry an Animator (idle/hit/death states),
+            // cache it here too and drive triggers from PlayHitFlash()/Die() — deferred
+            // until a real AnimatorController exists so trigger names aren't guessed blind.
+            _flashTarget = new FlashableRenderer(gameObject);
             Rb.gravityScale   = 0f;
             Rb.freezeRotation = true;
             Rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
@@ -214,8 +217,7 @@ namespace BulletHeaven.Enemies
 
         public void PlayHitFlash()
         {
-            if (SpriteRenderer == null) return;
-            if (!_baseColorCached) { _baseSpriteColor = SpriteRenderer.color; _baseColorCached = true; }
+            if (!_flashTarget.HasTarget) return;
 
             if (_hitFlashRoutine != null) StopCoroutine(_hitFlashRoutine);
             _hitFlashRoutine = StartCoroutine(HitFlashRoutine());
@@ -228,11 +230,11 @@ namespace BulletHeaven.Enemies
             {
                 t += Time.deltaTime;
                 float flashAmount = HitFlashCurve.Evaluate(t / HitFlashDuration);
-                SpriteRenderer.color = Color.Lerp(_baseSpriteColor, Color.white, flashAmount);
+                _flashTarget.SetColor(Color.Lerp(_flashTarget.BaseColor, Color.white, flashAmount));
                 yield return null;
             }
-            SpriteRenderer.color = _baseSpriteColor;
-            _hitFlashRoutine     = null;
+            _flashTarget.ResetColor();
+            _hitFlashRoutine = null;
         }
 
         public void ApplyKnockback(Vector2 direction, float distance = 0.25f, float duration = 0.12f)
