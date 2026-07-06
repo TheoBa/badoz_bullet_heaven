@@ -96,6 +96,8 @@ namespace BulletHeaven.Weapons
 
             for (int i = 0; i < count; i++)
                 _overlapBuffer[i].GetComponent<IDamageable>()?.TakeDamage(explosionDamage);
+
+            CameraShakeService.Instance?.ShakeExplosion(position);
         }
 
         private Transform FindNearestEnemy()

@@ -81,45 +81,65 @@ Hit-stop, hit-flash, knockback, and floating damage numbers on every hit; pooled
 ---
 
 ## Group B — Screen shake + pickup juice + structure feedback
-**Branch:** `feature/pickup-camera-structure-juice`
+**Branch:** `feature/pickup-camera-structure-juice`, cut from `main` **after PR #54 (Group A) merges** — not from `feature/combat-feedback-vfx` directly.
 
 Cinemachine Impulse screen shake on player damage/explosions; curve-driven pickup magnet + collect pop for XP/scrap; structure low-HP smoke + turret recoil.
 
+*Revised after Group A landed (PR #54) — re-verified against the actual merged code plus Cinemachine's own source (`CinemachineImpulseDefinition.cs`/`CinemachineImpulseSource.cs`) and the `TurretTower.prefab` file. Two corrections from the original draft below are load-bearing, not cosmetic: the Cinemachine impulse API and the structure-smoke gating mechanism.*
+
 ### Design decisions
-- `CameraShakeService`: self-bootstrapping singleton (same `[RuntimeInitializeOnLoadMethod]` pattern as Group A's service), creates 3 `CinemachineImpulseSource` components at runtime (`light`/`heavy`/`explosion` presets via `ImpulseDefinition.AmplitudeGain/.FrequencyGain/.ImpulseDuration/.ImpulseShape/.ImpulseChannel`). Zero scene wiring needed on the source side.
-- The **listener** is the one unavoidable scene edit: add `CinemachineImpulseListener` to the existing `CinemachineCamera` GameObject in `Run.unity` (fileID `1573820028`). Its `ChannelMask`/`Gain` both default to `0` — must be set explicitly (`ChannelMask = 1`, `Gain = 1`) or shake silently does nothing. Set `Use2DDistance = true` (top-down 2D game, Z-distance falloff is meaningless).
-- Extract a shared `PickupBehaviour` base class in a **new** `BulletHeaven.Pickups` namespace/folder (`Assets/Scripts/Pickups/`) rather than folding into either `XPOrb`'s or `ScrapPickup`'s existing namespace. `XPOrb`/`ScrapPickup` become thin subclasses.
-- Replace the flat `MoveTowards(..., 8f * Time.deltaTime)` with a **speed-multiplier curve over an acceleration ramp**, not a direct position-Lerp (a direct Lerp-to-target breaks because the player keeps moving every frame — ramping *speed* via `AnimationCurve.Evaluate(t)` preserves "always chase current player position" while still feeling accelerating). Must not break `XPCollectorStructure.ForceAttract()`.
-- Collect "pop": do **not** run a scale-punch coroutine on the pickup's own GameObject before pooling it — `GameObjectPool.Release()` deactivates synchronously, killing any mid-punch coroutine. Instead spawn a small non-pooled one-shot particle prefab with ParticleSystem **Main → Stop Action = Destroy** (built-in self-cleanup, no `GameObjectPool.cs` changes — keeps that file exclusively Group A's).
-- `StructureBase.OnDamaged` fires on every contact-damage tick during a sustained siege grind — the smoke subscriber must be idempotent on *state change*, not on every event (only start/stop the looping smoke `ParticleSystem` when the below-40%-HP boolean actually flips).
-- Turret recoil targets a dedicated child `visualRoot` transform, **not** `TurretTower`'s root `transform.localScale` (already semantically used by `StructureFactory.Spawn`'s footprint scaling and `StructureBase.Upgrade()`'s `*= 1.12f`).
+- **Cinemachine Impulse API — corrected.** `ImpulseDefinition.AmplitudeGain`/`FrequencyGain` are **Legacy-mode-only** fields, and `ImpulseType` defaults to `Legacy` (which needs a `SignalSourceAsset` we don't have) — using them as originally drafted would silently fire nothing. `Reset()` (which sets sane non-legacy defaults) is Editor-only and never runs for a runtime `AddComponent<CinemachineImpulseSource>()`, so every field must be set explicitly. The real amplitude knob is `DefaultVelocity` (`Vector3`, magnitude = strength), fired via `GenerateImpulse()`/`GenerateImpulseAtPositionWithVelocity(pos, velocity)`. Use `ImpulseType = Uniform` (no distance falloff — matches this top-down game and `Use2DDistance = true`), `ImpulseShape = Recoil` for light/heavy, `Explosion` for the AoE preset.
+- `CameraShakeService`: self-bootstrapping singleton (same `[RuntimeInitializeOnLoadMethod]` pattern as Group A's `CombatFXService`), creates 3 `CinemachineImpulseSource` components at runtime, each fully explicit-configured per the corrected API above. Zero scene wiring needed on the source side.
+- The **listener** is the one unavoidable scene edit: add `CinemachineImpulseListener` to the existing `CinemachineCamera` GameObject in `Run.unity` (fileID `1573820028`). Its `ChannelMask`/`Gain` both default to `0` — must be set explicitly (`ChannelMask = 1`, `Gain = 1`) or shake silently does nothing. Set `Use2DDistance = true`.
+- **Shake gates on `mitigated` (post-armor) damage, not raw `amount`**, in `PlayerStatsRuntime.ApplyDamage` — matches "how hard did this hit feel" and rewards armor investment (accepted tradeoff: a heavily-armored player tanking a boss hit down to a few HP only gets a light shake; trivial to flip later).
+- **Shake debounce is required** — `EnemyBase.OnCollisionStay2D` calls `ApplyDamage` every `FixedUpdate` tick (~50/sec) during sustained contact. Gate **light** shakes to at most once per `LightShakeCooldown = 0.15f` via a new cooldown field on `PlayerStatsRuntime` (same idiom as its existing `_shieldCooldownRemaining`/`_invulnRemaining`). **Heavy** shakes always fire and reset the cooldown.
+- Extract a shared `PickupBehaviour` base class in a **new** `BulletHeaven.Pickups` namespace/folder (`Assets/Scripts/Pickups/`). `XPOrb`/`ScrapPickup` become thin subclasses. `ForceAttract()` keeps the same public parameterless contract so `XPCollectorStructure.cs:26`'s `orb.ForceAttract()` call site needs zero edits.
+- Replace the flat `MoveTowards(..., 8f * Time.deltaTime)` with a **speed-multiplier curve over an acceleration ramp**, not a direct position-Lerp (ramping *speed* preserves "always chase current player position" while still feeling accelerating).
+- Collect "pop": non-pooled one-shot particle prefab, ParticleSystem **Stop Action = Destroy** — no `GameObjectPool.cs` changes (stays exclusively Group A's).
+- **`StructureDamageVFX` is poll-based in `Update()`, not event-subscribed to `OnDamaged`.** `StructureBase.OnDamaged` never fires from `Repair()` (reachable via `BuildPhaseUI`'s repair button and `SynergyEffects`'s small on-kill repair) — an event-only design would leave smoke stuck on after a repair crosses back above 40% HP with no subsequent damage tick. A plain per-frame `CurrentHP < MaxHP * 0.4f` check against a cached `bool` is negligible cost and strictly more correct.
+- **Turret recoil requires prefab surgery.** `TurretTower.prefab` is currently a single GameObject with `SpriteRenderer` + `BoxCollider2D` directly on the root (confirmed, no children) — and that root scale is already load-bearing (`StructureFactory.Spawn` stretches it per non-uniform footprint across 4 different `StructureConfig`s: 1×1/3×1/2×2/2×1 sharing this one prefab; `StructureBase.Upgrade()` permanently multiplies it by `1.12f` per tier). Recoiling the root directly would fight footprint stretch or go stale after upgrades. Fix: move the `SpriteRenderer` onto a new child `VisualRoot` Transform (root keeps `BoxCollider2D`/`StructureBase`/`TurretTower`); `TurretTower.cs` caches `visualRoot`'s baseline scale in `Start()` and re-syncs it via a new `TurretTower.Upgrade()` override so recoil always punches relative to the *current* baseline. `LaserTurret.prefab` (separate beam-based class) is out of scope.
+- Build-puff wiring generalizes into `StructureBase.Upgrade()` itself (shared by all 9 structure prefabs), not just `TurretTower`. `BaseCore.cs` (non-`StructureBase`) is out of scope for this pass.
 - Turret rotate-toward-target: explicitly **deferred**, not in scope (cosmetic-only, not in the original wishlist item).
 
 ### New files
-- `Assets/Scripts/VFX/CameraShakeService.cs` — API: `ShakeLight()`, `ShakeHeavy()`, `ShakeExplosion(Vector3 worldPos)`.
-- `Assets/Scripts/Pickups/PickupBehaviour.cs` — abstract base: `AnimationCurve magnetSpeedCurve`, `float rampDuration`, `float baseMagnetSpeed`, `float collectDistance`; `Update()` implements curve-driven magnet; `public void ForceAttract()`; `protected abstract void OnCollect()`; `protected abstract void ReleaseSelf()`; `protected virtual void PlayCollectPop()`.
-- `Assets/Scripts/Structures/StructureDamageVFX.cs` — `[RequireComponent(typeof(StructureBase))]`; subscribes to `OnDamaged`/unsubscribes in `OnDisable`; toggles child `ParticleSystem smokeParticles` only on state change (`CurrentHP < MaxHP * 0.4f`).
-- Prefabs: `Assets/Resources/VFX/XPPop.prefab`, `ScrapPop.prefab`, `BuildPuff.prefab` (Stop Action = Destroy) — same `Assets/Resources/VFX/` folder Group A creates, purely additive.
+- `Assets/Scripts/VFX/CameraShakeService.cs` — namespace `BulletHeaven.VFX` (resolves under `WeaponSystem.cs`'s existing `using BulletHeaven.VFX;`, no new using needed there). API: `ShakeLight()`, `ShakeHeavy()`, `ShakeExplosion(Vector3 worldPos)`. 3 `CinemachineImpulseSource` presets, `ImpulseChannel = 1` (matches camera's `OutputChannel: 1`):
+
+  | Preset | `ImpulseType` | `ImpulseShape` | `ImpulseDuration` | `DefaultVelocity` |
+  |---|---|---|---|---|
+  | Light | `Uniform` | `Recoil` | `0.15f` | `Vector3.down * 0.25f` |
+  | Heavy | `Uniform` | `Recoil` | `0.25f` | `Vector3.down * 0.55f` |
+  | Explosion | `Uniform` | `Explosion` | `0.45f` | `Vector3.down * 0.9f` |
+
+- `Assets/Scripts/Pickups/PickupBehaviour.cs` — abstract base: `AnimationCurve magnetSpeedCurve`, `float rampDuration`, `float baseMagnetSpeed` (default `8f`), `float collectDistance` (default `0.2f`), `GameObject collectPopPrefab`; `virtual Update()` implements curve-driven magnet + collect check; `public void ForceAttract()`; `protected virtual void PlayCollectPop()`; `protected abstract void OnCollect()`; `protected abstract void ReleaseSelf()`.
+- `Assets/Scripts/Structures/StructureDamageVFX.cs` — `[RequireComponent(typeof(StructureBase))]`; poll-based per-frame `CurrentHP < MaxHP * 0.4f` check against cached `bool _smokeActive`, toggling child `ParticleSystem smokeParticles` only on the flip. No `OnDamaged` subscription.
+- Prefabs: `Assets/Resources/VFX/XPPop.prefab`, `ScrapPop.prefab`, `BuildPuff.prefab` (Stop Action = Destroy) — same `Assets/Resources/VFX/` folder Group A created, purely additive.
+- Per-structure-prefab additive authoring on all 9 `StructureBase`-derived prefabs (`TurretTower`, `LaserTurret`, `Wall`, `ScrapForge`, `XPCollector`, `FrostPylon`, `MedicPost`, `RespawnBeacon`, `Trap`): a looping, `Play On Awake = false` `"SmokeVFX"` child ParticleSystem + a `StructureDamageVFX` component on the root.
 
 ### Existing files to modify
 - **`Assets/Scripts/Enemies/XPOrb.cs`** — `class XPOrb : PickupBehaviour`; `Init(GameObjectPool pool, float xpValue)` slimmed (base class handles player lookup); `OnCollect()` calls `XPManager.Instance?.AddXP(...)`; `ReleaseSelf()` calls `_pool?.Release(gameObject)`.
 - **`Assets/Scripts/Economy/ScrapPickup.cs`** — same transformation: `class ScrapPickup : PickupBehaviour`, `OnCollect()` calls `GameManager.Instance?.RunData.AddScrap(scrapValue)`.
-- **`Assets/Scripts/Player/PlayerStatsRuntime.cs`** — `ApplyDamage` (101-114): after the HP reduction line, add a shake call gated on a new `private const float HeavyDamageThreshold = 15f;` (light vs heavy tier). Boss hits (`BossEnemy.DoShockwave`, 25 dmg) route through this same method automatically — no `BossEnemy.cs` edit needed.
-- **`Assets/Scripts/Weapons/WeaponSystem.cs`** *(shared with Group A — this group touches `HandleBulletKill` only, 82-92)*: inside the existing `ExplosionRadius > 0` guard, after the AoE loop, add `CameraShakeService.Instance?.ShakeExplosion(position);`. Do not touch `SpawnBullet`/`HandleBulletHit`.
-- **`Assets/Scripts/Structures/TurretTower.cs`** *(shared with Group A — this group appends only)*: add `visualRoot`/`recoilScale`/`recoilDuration`/`recoilCurve` fields, capture base scale in `Start()` (19-28), add `TriggerRecoil()` + `RecoilRoutine(...)` as new methods after `Fire()`, and add exactly one new line `TriggerRecoil();` as the last statement inside `Fire()`'s body.
+- **`Assets/Scripts/Structures/XPCollectorStructure.cs`** — no edit needed; `orb.ForceAttract()` (line 26) resolves unchanged against the inherited method.
+- **`Assets/Scripts/Player/PlayerStatsRuntime.cs`** (new `using BulletHeaven.VFX;`) — `ApplyDamage` (101-114): after the HP-reduction line, add the gated shake call (heavy if `mitigated >= HeavyDamageThreshold`, else light if the cooldown has elapsed; both reset the cooldown). New consts `HeavyDamageThreshold = 15f`, `LightShakeCooldown = 0.15f`, field `_shakeCooldownRemaining` decremented in the existing `Update()` alongside `_shieldCooldownRemaining`/`_invulnRemaining`. Boss hits (`BossEnemy.DoShockwave`, 25 dmg) route through this method automatically — no `BossEnemy.cs` edit needed.
+- **`Assets/Scripts/Weapons/WeaponSystem.cs`** — `HandleBulletKill` (currently lines 89-99, post-Group-A; drifted from the original 82-92): inside the existing `ExplosionRadius > 0` guard, after the AoE loop, add `CameraShakeService.Instance?.ShakeExplosion(position);`. Do not touch `SpawnBullet`/`HandleBulletHit`.
+- **`Assets/Scripts/Structures/TurretTower.cs`** — `Fire()` (currently lines 49-63, post-Group-A; drifted from the original 48-58) gets exactly one new trailing statement, `TriggerRecoil();`, as its last line. New fields (`visualRoot`, `recoilScale = 0.85f`, `recoilDuration = 0.12f`, `recoilCurve`, `_visualBaseScale`, `_recoilRoutine`); base-scale caching in `Start()` (20-29); a new `public override void Upgrade()`, `TriggerRecoil()`, `RecoilRoutine()` inserted **after** Group A's `HandleTurretHit`/`HandleTurretKill` (lines 65/67), before `FindNearestEnemy` — not immediately after `Fire()`'s closing brace, since Group A's two methods now sit there.
+- **`Assets/Scripts/Structures/StructureBase.cs`** — `Upgrade()` (116-122): new `[SerializeField] protected GameObject upgradePuffPrefab;`, one new line after `transform.localScale *= 1.12f;`: `if (upgradePuffPrefab != null) Instantiate(upgradePuffPrefab, transform.position, Quaternion.identity);`.
 - **`Assets/Scenes/Run.unity`** — add `CinemachineImpulseListener` to the existing `CinemachineCamera` GameObject (fileID `1573820028`) via `gameobject-component-add`/`gameobject-component-modify`: `ChannelMask = 1`, `Gain = 1`, `Use2DDistance = true`.
 
-### Coordination notes (shared with Group A)
-1. `WeaponSystem.cs`: Group A owns `SpawnBullet` + `HandleBulletHit`; Group B owns `HandleBulletKill` only.
-2. `TurretTower.cs`: Group A edits inside `Fire()`'s body (muzzle flash + `Init(...)` args) and adds `HandleTurretHit`/`HandleTurretKill`; Group B adds one trailing `TriggerRecoil();` call plus new fields/methods after `Fire()`. Neither group reorders the other's lines.
-3. `Run.unity`: Group B adds one component to the existing `CinemachineCamera` GameObject; Group C (below) adds an unrelated new top-level GameObject. Disjoint regions of the same file — flag to whoever merges last, but no semantic overlap.
+### Coordination notes
+Cut from `main` after PR #54 merges, so Group A's code is simply "already there" — these are insertion-point notes, not cross-branch merge risk:
+1. `TurretTower.cs`: append new methods after Group A's `HandleTurretHit`/`HandleTurretKill`; the only edit inside `Fire()`'s existing body is the single trailing `TriggerRecoil();` call.
+2. `Run.unity`: this group adds a component to the existing `CinemachineCamera` GameObject; Group C (below) adds an unrelated new top-level GameObject. Disjoint regions of the same file — flag to whoever merges last, but no semantic overlap.
+3. `StructureBase.cs`: the only edit here (`upgradePuffPrefab` field + one line) is purely additive, doesn't touch Group A's `TakeDamage` signature change.
 
 ### Verification
-- `console-get-logs` after the `PickupBehaviour` extraction (watch `XPCollectorStructure.ForceAttract()` call site still resolves).
-- Play mode: take damage, confirm camera shake via `screenshot-game-view`; trigger an explosion kill, confirm stronger shake.
-- Pick up several XP/scrap, confirm accelerating pull + pop + correct totals via `script-execute`.
-- Damage a structure below 40% HP, confirm smoke starts exactly once (not every tick).
-- Fire a turret repeatedly, confirm `visualRoot.localScale` returns to baseline between shots (no compounding).
+- `console-get-logs` after compile.
+- `script-execute`: force-attract an XP orb from outside pickup radius via `XPCollectorStructure`, confirm accelerating pull + correct totals.
+- `script-execute`: simulate sustained contact damage (tight loop matching `Time.fixedDeltaTime` cadence) for >1s; confirm light shakes fire at most once per `LightShakeCooldown`, not 50×/sec.
+- Play mode + `screenshot-game-view`: distinct light vs. heavy shake on player damage; explosion kill shake reads stronger/longer than either.
+- Pick up several XP/scrap (proximity and force-attract), confirm accelerating pull + pop + correct totals via `script-execute`.
+- Damage a structure below 40% HP, confirm smoke starts exactly once; repair it back above 40% (via `BuildPhaseUI` or a kill-triggered `SynergyEffects` repair), confirm smoke stops — validates the poll-based fix over pure `OnDamaged` subscription.
+- Fire a non-1×1-footprint turret variant (e.g. `BastionBattery`) repeatedly, confirm `visualRoot.localScale` returns to baseline between shots (no compounding/distortion); upgrade mid-run, confirm recoil settles to the new post-upgrade baseline.
+- `scene-get-data` on `Run.unity` confirming `CinemachineImpulseListener` present with `ChannelMask = 1`, `Gain = 1`, `Use2DDistance = true`.
 
 ---
 
