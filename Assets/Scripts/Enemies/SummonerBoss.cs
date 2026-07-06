@@ -16,6 +16,12 @@ namespace BulletHeaven.Enemies
 
         private float _summonTimer;
 
+        protected override void Awake()
+        {
+            base.Awake();
+            deathVfxColor = new Color(0.65f, 0.25f, 0.75f);
+        }
+
         protected override void Start()
         {
             base.Start();

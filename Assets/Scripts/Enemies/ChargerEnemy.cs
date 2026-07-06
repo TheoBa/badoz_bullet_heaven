@@ -25,6 +25,7 @@ namespace BulletHeaven.Enemies
             moveSpeed     = 3.5f;
             contactDamage = 12f;
             xpValue       = 8f;
+            deathVfxColor = new Color(1f, 0.5f, 0.05f);
         }
 
         protected override void FixedUpdate()

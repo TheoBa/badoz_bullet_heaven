@@ -14,6 +14,7 @@ namespace BulletHeaven.Enemies
             xpValue       = 15f;
             scrapValue    = 3;
             aggroMode     = EnemyAggroMode.Siege;
+            deathVfxColor = new Color(0.45f, 0.08f, 0.08f);
         }
     }
 }

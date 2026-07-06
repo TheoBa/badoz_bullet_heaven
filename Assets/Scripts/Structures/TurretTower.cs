@@ -2,6 +2,7 @@ using UnityEngine;
 using BulletHeaven.Core;
 using BulletHeaven.Skills;
 using BulletHeaven.Weapons;
+using BulletHeaven.VFX;
 
 namespace BulletHeaven.Structures
 {
@@ -51,11 +52,19 @@ namespace BulletHeaven.Structures
             var go = _sharedBulletPool.Get();
             go.transform.position = transform.position;
             go.transform.rotation = Quaternion.identity;
+
+            CombatFXService.Instance?.SpawnMuzzleFlash(transform.position, dir);
+
             go.GetComponent<Bullet>().Init(
                 _sharedBulletPool, dir, tier.bulletSpeed,
                 SynergyEffects.GetTurretDamage(tier.damage * GlobalUpgradeMultiplier),
-                maxRange: tier.range + 2f);
+                maxRange: tier.range + 2f,
+                onHit: HandleTurretHit, onKill: HandleTurretKill);
         }
+
+        private void HandleTurretHit(float dmg, HitInfo info) => CombatFXService.Instance?.SpawnImpactSpark(info);
+
+        private void HandleTurretKill(Vector2 position) { }
 
         private Transform FindNearestEnemy(float range)
         {

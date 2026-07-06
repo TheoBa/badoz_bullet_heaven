@@ -13,6 +13,7 @@ namespace BulletHeaven.Enemies
             contactDamage = 8f;
             xpValue       = 5f;
             aggroMode     = EnemyAggroMode.Siege;
+            deathVfxColor = new Color(0.85f, 0.2f, 0.2f);
         }
     }
 }

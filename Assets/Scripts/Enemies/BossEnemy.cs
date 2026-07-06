@@ -25,7 +25,8 @@ namespace BulletHeaven.Enemies
         protected override void Awake()
         {
             base.Awake();
-            aggroMode = EnemyAggroMode.Siege;
+            aggroMode     = EnemyAggroMode.Siege;
+            deathVfxColor = new Color(0.6f, 0f, 0.6f);
         }
 
         protected override void Start()

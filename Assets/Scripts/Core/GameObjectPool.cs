@@ -13,7 +13,9 @@ namespace BulletHeaven.Core
 
         public GameObject Prefab => prefab;
 
-        void Awake()
+        void Awake() => BuildPool();
+
+        private void BuildPool()
         {
             _pool = new ObjectPool<GameObject>(
                 createFunc:      CreateObj,
@@ -34,6 +36,22 @@ namespace BulletHeaven.Core
             var obj = Instantiate(prefab);
             obj.SetActive(false);
             return obj;
+        }
+
+        // Additive factory for pools created at runtime with no scene wiring
+        // (e.g. CombatFXService's VFX pools) — fully separate from scene-authored pools.
+        public static GameObjectPool CreateRuntime(GameObject prefab, Transform parent = null,
+            int defaultCapacity = 20, int maxSize = 100)
+        {
+            var go = new GameObject($"Pool_{prefab.name}");
+            if (parent != null) go.transform.SetParent(parent, false);
+
+            var pool = go.AddComponent<GameObjectPool>();
+            pool.prefab          = prefab;
+            pool.defaultCapacity = defaultCapacity;
+            pool.maxSize         = maxSize;
+            pool.BuildPool();
+            return pool;
         }
     }
 }

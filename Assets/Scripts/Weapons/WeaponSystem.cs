@@ -1,6 +1,7 @@
 using UnityEngine;
 using BulletHeaven.Core;
 using BulletHeaven.Player;
+using BulletHeaven.VFX;
 
 namespace BulletHeaven.Weapons
 {
@@ -68,15 +69,21 @@ namespace BulletHeaven.Weapons
             go.transform.position = transform.position;
             go.transform.rotation = Quaternion.identity;
 
+            CombatFXService.Instance?.SpawnMuzzleFlash(transform.position, direction);
+
             float dmg = baseDamage * (_playerStats != null ? _playerStats.DamageMultiplier : 1f);
             go.GetComponent<Bullet>().Init(bulletPool, direction, bulletSpeed, dmg, bulletRange, ExtraPierces,
                 onHit: HandleBulletHit, onKill: HandleBulletKill);
         }
 
-        private void HandleBulletHit(float damageDealt)
+        private void HandleBulletHit(float damageDealt, HitInfo hitInfo)
         {
             if (LifestealFraction > 0f && _playerStats != null)
                 _playerStats.Heal(damageDealt * LifestealFraction);
+
+            CombatFXService.Instance?.SpawnImpactSpark(hitInfo);
+            CombatFXService.Instance?.SpawnDamageNumber(
+                hitInfo.hasData ? hitInfo.point : (Vector2)transform.position, damageDealt);
         }
 
         private void HandleBulletKill(Vector2 position)
