@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using BulletHeaven.Audio;
 using BulletHeaven.Core;
 using BulletHeaven.Enemies;
 
@@ -91,12 +92,14 @@ namespace BulletHeaven.VFX
             enemy.PlayHitFlash();
             if (hitInfo.hasData) enemy.ApplyKnockback(hitInfo.direction);
             RequestHitStop(HitStopDuration);
+            AudioManager.Instance?.PlaySfx(SfxId.EnemyHit);
         }
 
         public void OnEnemyDeath(EnemyBase enemy, Color tint)
         {
             if (enemy == null) return;
             RequestHitStop(KillStopDuration);
+            AudioManager.Instance?.PlaySfx(SfxId.EnemyDeath);
 
             if (_deathBurstPool == null) return;
             var go = _deathBurstPool.Get();

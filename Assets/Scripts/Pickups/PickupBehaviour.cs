@@ -1,4 +1,5 @@
 using UnityEngine;
+using BulletHeaven.Audio;
 using BulletHeaven.Core;
 using BulletHeaven.Player;
 
@@ -79,6 +80,7 @@ namespace BulletHeaven.Pickups
         {
             if (collectPopPrefab != null)
                 Instantiate(collectPopPrefab, transform.position, Quaternion.identity);
+            AudioManager.Instance?.PlaySfx(SfxId.Pickup);
         }
 
         protected abstract void OnCollect();

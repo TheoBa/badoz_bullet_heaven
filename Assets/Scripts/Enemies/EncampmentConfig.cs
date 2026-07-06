@@ -15,5 +15,12 @@ namespace BulletHeaven.Enemies
 
         [Tooltip("Encampment-specific enemies mixed into every wave on top of the WaveConfig shared pool")]
         public WaveConfig.EnemyEntry[] encampmentEnemies;
+
+        [Header("Environment (Phase 3 — data only, not consumed yet)")]
+        public Color groundTint   = new Color(0.07f, 0.08f, 0.11f); // matches BackgroundGrid's current default
+        public Color gridLineTint = new Color(0.22f, 0.25f, 0.35f); // matches BackgroundGrid's current default
+        public Color skyboxTint   = Color.white;
+        [Tooltip("Kenney nature-kit (or similar) props to scatter once sourced; empty = none spawn")]
+        public GameObject[] biomePropPrefabs;
     }
 }

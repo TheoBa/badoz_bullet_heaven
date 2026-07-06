@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using BulletHeaven.Audio;
 using BulletHeaven.Core;
 
 namespace BulletHeaven.Structures
@@ -121,6 +122,7 @@ namespace BulletHeaven.Structures
             CurrentHP = MaxHP; // upgrading rebuilds the structure to full
             transform.localScale *= 1.12f; // placeholder tier feedback
             if (upgradePuffPrefab != null) Instantiate(upgradePuffPrefab, transform.position, Quaternion.identity);
+            AudioManager.Instance?.PlaySfx(SfxId.Build);
         }
     }
 }

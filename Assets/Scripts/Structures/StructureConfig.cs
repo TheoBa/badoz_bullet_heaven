@@ -21,6 +21,8 @@ namespace BulletHeaven.Structures
         [Tooltip("Tech id required before this appears in the designer palette (empty = always available)")]
         public string requiresTechId;
         public GameObject prefab;
+        [Tooltip("Optional low-poly model prefab (Kenney/Quaternius) to swap in once sourced. Null = keep the sprite on `prefab` untouched.")]
+        public GameObject modelOverride;
 
         public bool IsUnlocked(Core.SaveData data) =>
             string.IsNullOrEmpty(requiresTechId) || data.unlockedTechIds.Contains(requiresTechId);

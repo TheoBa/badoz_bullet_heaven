@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using BulletHeaven.Audio;
 using BulletHeaven.Core;
 using BulletHeaven.Player;
 using BulletHeaven.Skills;
@@ -44,6 +45,7 @@ namespace BulletHeaven.UI
         {
             _displayLevel = level;
             _pendingCount++;
+            AudioManager.Instance?.PlaySfx(SfxId.LevelUp);
             if (!_visible) ShowNextPick();
         }
 
