@@ -34,6 +34,10 @@ namespace BulletHeaven.Core
         private GameObject CreateObj()
         {
             var obj = Instantiate(prefab);
+            // Parent to the pool itself so pooled instances inherit its scene/lifetime —
+            // otherwise a DontDestroyOnLoad pool's own instances stay scene-scoped and get
+            // destroyed on scene unload while the pool's free-list still references them.
+            obj.transform.SetParent(transform, false);
             obj.SetActive(false);
             return obj;
         }
